@@ -1,25 +1,8 @@
-{{ header }}
-<div id="error-not-found" class="container">
-  <ul class="breadcrumb">
-    {% for breadcrumb in breadcrumbs %}
-    <li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>
-    {% endfor %}
-  </ul>
-  <div class="row">{{ column_left }}
-    {% if column_left and column_right %}
-    {% set class = 'col-sm-6' %}
-    {% elseif column_left or column_right %}
-    {% set class = 'col-sm-9' %}
-    {% else %}
-    {% set class = 'col-sm-12' %}
-    {% endif %}
-    <div id="content" class="{{ class }}">{{ content_top }}
-      <h1>{{ heading_title }}</h1>
-      <p>{{ text_error }}</p>
-      <div class="buttons clearfix">
-        <div class="pull-right"><a href="{{ continue }}" class="btn btn-primary">{{ button_continue }}</a></div>
-      </div>
-      {{ content_bottom }}</div>
-    {{ column_right }}</div>
-</div>
-{{ footer }}
+<!DOCTYPE html>
+<html lang="{{ html_lang }}"><head><meta charset="utf-8"><meta name="author" content="NanoChemical Group" /><meta name="copyright" content="© NanoChemical Group. All rights reserved." /><meta name="viewport" content="width=device-width, initial-scale=1"><base href="/">
+<title>{{ heading_title }} — Hydrophob</title><meta name="robots" content="noindex, follow"><meta name="theme-color" content="#121212">
+<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="catalog/view/theme/default/stylesheet/hydrophob.css?v={{ asset_version }}">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head><body class="body"><a class="hp-skip" href="#main">{{ heading_title }}</a>{{ header }}
+<main class="main" id="main" tabindex="-1"><section class="hydro-not-found container"><p class="hydro-not-found__code" aria-hidden="true">404</p><h1>{{ heading_title }}</h1><p>{{ text_error }}</p><a class="btn" href="{{ home }}">{{ button_continue }}</a></section></main>
+{{ footer }}<script src="catalog/view/theme/default/javascript/hydro-shell.js?v={{ asset_version }}"></script></body></html>
