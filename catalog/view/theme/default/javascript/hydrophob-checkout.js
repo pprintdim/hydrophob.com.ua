@@ -2,10 +2,33 @@
  * Кошик читається з того самого localStorage ('hydrophob_cart'), що й на головній.
  * Логіка адаптована з catalog/view/theme/default/javascript/hydrophob.js (крокова форма
  * попапу кошика), винесена в окрему сторінку: список товарів -> контактні дані + доставка
- * (НП/Meest/Укрпошта через api/shipping.php) -> перевірка -> сабміт у api/order.php.
+ * (НП/Meest через checkout/novaposhta і checkout/meest, Укрпошта — місто з НП + ручне відділення)
+ * -> перевірка -> сабміт у api/order.php.
  */
 document.addEventListener('DOMContentLoaded', function () {
     var cfg = window.HYDRO_CHECKOUT || {};
+
+    /* ---- Тост замість alert() ---- */
+    if (!window.hpToast) {
+        window.hpToast = function (msg, type) {
+            var box = document.getElementById('hp-toast-box');
+            if (!box) {
+                box = document.createElement('div');
+                box.id = 'hp-toast-box';
+                box.setAttribute('style', 'position:fixed;top:16px;right:16px;left:16px;max-width:380px;margin-left:auto;z-index:100000;display:flex;flex-direction:column;gap:8px;pointer-events:none');
+                document.body.appendChild(box);
+            }
+            var t = document.createElement('div');
+            t.setAttribute('role', 'alert');
+            t.textContent = msg;
+            t.setAttribute('style', 'padding:12px 16px;border-radius:8px;color:#fff;font-size:14px;line-height:1.4;box-shadow:0 4px 16px rgba(0,0,0,.25);transition:opacity .3s;pointer-events:auto;background:' + (type === 'success' ? '#2e7d32' : '#c62828'));
+            box.appendChild(t);
+            setTimeout(function () {
+                t.style.opacity = '0';
+                setTimeout(function () { t.remove(); }, 300);
+            }, 5000);
+        };
+    }
 
     /* ---- Хедер: бургер-меню + перемикач мови (дублікат мінімальної логіки з hydrophob.js,
        щоб не тягнути на цю сторінку код, завʼязаний на елементи головної, яких тут нема). ---- */
@@ -46,7 +69,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Порожній кошик на сторінці чекауту робити нічого — повертаємо на головну.
     if (!cart.length) {
-        window.location.href = cfg.homeUrl || 'index.php';
+        window.location.href = cfg.homeUrl || '/';
         return;
     }
 
@@ -116,7 +139,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // порожній кошик на цій сторінці більше нема сенсу тримати відкритим
         if (count === 0) {
-            window.location.href = cfg.homeUrl || 'index.php';
+            window.location.href = cfg.homeUrl || '/';
             return;
         }
 
@@ -138,7 +161,7 @@ document.addEventListener('DOMContentLoaded', function () {
         .then(function (list) {
             PRODUCTS = list;
             cart = cart.filter(function (item) { return PRODUCTS.some(function (p) { return p.id === item.id; }); });
-            if (!cart.length) { window.location.href = cfg.homeUrl || 'index.php'; return; }
+            if (!cart.length) { window.location.href = cfg.homeUrl || '/'; return; }
             renderCart();
         })
         .catch(function () { PRODUCTS = []; });
@@ -186,6 +209,7 @@ document.addEventListener('DOMContentLoaded', function () {
             bottoms[idx].classList.add('hide-block');
             contents[idx + 1].classList.remove('hide-block');
             bottoms[idx + 1].classList.remove('hide-block');
+            if (consentWrap) consentWrap.classList.toggle('hide-block', idx + 1 !== bottoms.length - 1);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
     });
@@ -198,6 +222,7 @@ document.addEventListener('DOMContentLoaded', function () {
             bottoms[idx].classList.add('hide-block');
             contents[idx - 1].classList.remove('hide-block');
             bottoms[idx - 1].classList.remove('hide-block');
+            if (consentWrap) consentWrap.classList.add('hide-block');
         });
     });
 
@@ -208,6 +233,11 @@ document.addEventListener('DOMContentLoaded', function () {
     function validateCartData() {
         var valid = true;
         cartDataInputs.forEach(function (el) {
+            // сховані або вимкнені поля (самовивіз, отримувач) у перевірку не беремо
+            if (el.disabled || el.hidden || el.type === 'checkbox') return;
+            if (el.name === 'tel-full' || el.name === 'recipient-phone-full') return;
+            // пошта необовʼязкова (як і на сервері, 2026-12-08) — формат перевіряє submitOrder
+            if (el.name === 'email') return;
             if (el.tagName.toLowerCase() === 'select') {
                 if (el.value === '') valid = false;
             } else if (el.name !== 'tel-full' && el.value.trim() === '') {
@@ -216,6 +246,10 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         var telFull = cartData.querySelector('input[name="tel-full"]');
         if (telFull && telFull.value.trim() === '') valid = false;
+
+        // телефон отримувача теж має бути валідним (маска заповнює *-full)
+        var recFull = cartData.querySelector('input[name="recipient-phone-full"]');
+        if (recFull && !recFull.disabled && recFull.value.trim() === '') valid = false;
         cartDataNextBtn.disabled = !valid;
         cartDataNextBtn.classList.toggle('btn-disabled', !valid);
     }
@@ -224,6 +258,38 @@ document.addEventListener('DOMContentLoaded', function () {
         el.addEventListener('change', validateCartData);
     });
     validateCartData();
+
+    /* ---- Інший отримувач: поля зʼявляються лише за галочкою ---- */
+    var otherRecipient = page.querySelector('input[name="other-recipient"]');
+    var recipientName = page.querySelector('input[name="recipient-name"]');
+    var recipientPhone = page.querySelector('input[name="recipient-phone"]');
+
+    var recipientPhoneBox = page.querySelector('[data-recipient-phone]');
+    var recipientPhoneFull = page.querySelector('input[name="recipient-phone-full"]');
+
+    if (otherRecipient && recipientName && recipientPhone) {
+        otherRecipient.addEventListener('change', function () {
+            var on = otherRecipient.checked;
+
+            recipientName.hidden = !on;
+            recipientName.disabled = !on;
+
+            if (recipientPhoneBox) recipientPhoneBox.hidden = !on;
+
+            [recipientPhone, recipientPhoneFull].forEach(function (el) {
+                if (el) el.disabled = !on;
+            });
+
+            if (!on) {
+                recipientName.value = '';
+                recipientPhone.value = '';
+
+                if (recipientPhoneFull) recipientPhoneFull.value = '';
+            }
+
+            validateCartData();
+        });
+    }
 
     /* ---- Іконки перевізників ---- */
     var deliverySelect = page.querySelector('select[name="delivery"]');
@@ -238,72 +304,160 @@ document.addEventListener('DOMContentLoaded', function () {
         syncIcons();
     }
 
-    /* ---- Автокомпліт міста/відділення (Нова пошта, Meest, Укрпошта) ---- */
+    /* ---- Автокомпліт міста/відділення — як на autochemicals.com.ua (2026-12-09) ----
+       Нова пошта: живий довідник index.php?route=checkout/novaposhta (міста + відділення/поштомати).
+       Meest: публічне API через index.php?route=checkout/meest (міста + відділення/поштомати).
+       Укрпошта: відкритого API нема — місто з довідника НП, відділення/індекс вводиться вручну.
+       Курʼєр (будь-який перевізник): місто з довідника, адреса вручну. Самовивіз — адреса складу.
+       Старий api/shipping.php (снапшоти Meest/Укрпошти) лишився на сервері, але сторінка його більше не викликає. */
     var deliveryType = page.querySelector('select[name="delivery-type"]');
     var cityInput = page.querySelector('input[name="delivery-city"]');
     var branchInput = page.querySelector('input[name="delivery-branch"]');
-    var state = { cityRef: '', cityName: '', branchName: '' };
-    var manualProviders = {};
+    var state = { cityRef: '', citySource: '', cityName: '', branchName: '' };
+    var NP_URL = cfg.npUrl || 'index.php?route=checkout/novaposhta';
+    var MEEST_URL = cfg.meestUrl || 'index.php?route=checkout/meest';
 
     function isCourier() { return deliveryType && deliveryType.value === 'courier'; }
+    function isPickup() { return deliveryType && deliveryType.value === 'pickup'; }
     function provider() { return deliverySelect ? deliverySelect.value : ''; }
+    // звідки брати міста: для Meest — довідник Meest, для решти (НП, Укрпошта, курʼєр) — довідник НП
+    function citySource() { return provider() === 'meest' ? 'meest' : 'np'; }
+    // довідник відділень є лише в НП і Meest і лише для доставки у відділення/поштомат
+    function branchDirectory() {
+        if (isCourier() || isPickup()) return '';
+        var p = provider();
+        return (p === 'np' || p === 'meest') ? p : '';
+    }
     function listOf(input) { return input.closest('.cart__suggest').querySelector('.cart__suggest-list'); }
-    function hideList(input) { listOf(input).classList.remove('active'); }
+
+    // підсвітка пункту під клавіатурою — той самий колір, що й :hover у hydrophob.css
+    if (!document.getElementById('hp-suggest-style')) {
+        var suggestStyle = document.createElement('style');
+        suggestStyle.id = 'hp-suggest-style';
+        suggestStyle.textContent = '.cart__suggest-list li.is-active{background:#1D9CB2;color:#fff}';
+        document.head.appendChild(suggestStyle);
+    }
+
+    function hideList(input) {
+        var ul = listOf(input);
+        ul.classList.remove('active');
+        ul._items = [];
+        ul._index = -1;
+    }
     function showList(input, items, onPick) {
         var ul = listOf(input);
         ul.innerHTML = '';
-        if (!items.length) { ul.classList.remove('active'); return; }
-        items.forEach(function (item) {
+        ul._items = items;
+        ul._pick = onPick;
+        ul._index = -1;
+        if (!items.length || document.activeElement !== input) { ul.classList.remove('active'); return; }
+        items.forEach(function (item, i) {
             var li = document.createElement('li');
-            li.textContent = item.name;
+            li.textContent = item.label || item.name;
+            li.setAttribute('role', 'option');
+            // mousedown + preventDefault: поле не втрачає фокус, blur не ховає список до вибору
             li.addEventListener('mousedown', function (e) {
                 e.preventDefault();
-                onPick(item);
-                ul.classList.remove('active');
+                pickAt(input, i);
             });
             ul.appendChild(li);
         });
         ul.classList.add('active');
     }
-
-    var cityTimer = null, branchTimer = null;
-    function fetchItems(params, cb) {
-        params.provider = provider();
-        fetch((cfg.shippingUrl || 'api/shipping.php') + '?' + new URLSearchParams(params))
-            .then(function (r) { return r.json(); })
-            .then(function (d) {
-                if (d && d.manual) manualProviders[params.provider] = true;
-                cb(d && d.ok ? (d.items || []) : []);
-            })
-            .catch(function () { cb([]); });
+    function pickAt(input, i) {
+        var ul = listOf(input);
+        var item = (ul._items || [])[i];
+        if (!item) return;
+        var cb = ul._pick;
+        hideList(input);
+        if (cb) cb(item);
+    }
+    function moveActive(input, step) {
+        var ul = listOf(input);
+        var lis = ul.querySelectorAll('li');
+        if (!lis.length) return;
+        var i = ul._index + step;
+        if (i < 0) i = lis.length - 1;
+        if (i >= lis.length) i = 0;
+        ul._index = i;
+        lis.forEach(function (li, k) { li.classList.toggle('is-active', k === i); });
+        if (lis[i].scrollIntoView) lis[i].scrollIntoView({ block: 'nearest' });
+    }
+    function bindKeys(input) {
+        input.addEventListener('keydown', function (e) {
+            var ul = listOf(input);
+            var open = ul.classList.contains('active');
+            if (e.key === 'ArrowDown') { if (open) { e.preventDefault(); moveActive(input, 1); } }
+            else if (e.key === 'ArrowUp') { if (open) { e.preventDefault(); moveActive(input, -1); } }
+            else if (e.key === 'Enter') {
+                if (open && ul._index > -1) { e.preventDefault(); pickAt(input, ul._index); }
+            } else if (e.key === 'Escape') {
+                if (open) { e.preventDefault(); hideList(input); }
+            }
+        });
     }
 
+    // відповіді, що запізнились (користувач уже ввів інше), відкидаємо
+    var reqSeq = { city: 0, branch: 0 };
+    function getJSON(kind, url, cb) {
+        var seq = ++reqSeq[kind];
+        fetch(url, { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { if (seq === reqSeq[kind]) cb(Array.isArray(d) ? d : []); })
+            .catch(function () { if (seq === reqSeq[kind]) cb([]); });
+    }
+    function cityUrl(q) {
+        return (citySource() === 'meest' ? MEEST_URL : NP_URL) + '&action=cities&q=' + encodeURIComponent(q);
+    }
+    function branchUrl(q) {
+        if (branchDirectory() === 'meest') {
+            return MEEST_URL + '&action=branches&type=all&city_ref=' + encodeURIComponent(state.citySource === 'meest' ? state.cityRef : '')
+                + '&city=' + encodeURIComponent(cityInput.value.trim()) + '&q=' + encodeURIComponent(q);
+        }
+        return NP_URL + '&action=warehouses&type=all&city_ref=' + encodeURIComponent(state.cityRef) + '&q=' + encodeURIComponent(q);
+    }
+
+    var cityTimer = null, branchTimer = null;
+
     if (cityInput && branchInput && deliverySelect) {
+        bindKeys(cityInput);
+        bindKeys(branchInput);
+
         cityInput.addEventListener('input', function () {
-            state.cityRef = ''; state.cityName = '';
-            if (manualProviders[provider()]) return;
+            state.cityRef = ''; state.citySource = ''; state.cityName = '';
             clearTimeout(cityTimer);
+            if (isPickup()) return;
             var q = cityInput.value.trim();
-            if (q.length < 2) { hideList(cityInput); return; }
+            if (q.length < 2) { reqSeq.city++; hideList(cityInput); return; }
             cityTimer = setTimeout(function () {
-                fetchItems({ action: 'cities', search: q }, function (items) {
+                var source = citySource();
+                getJSON('city', cityUrl(q), function (items) {
                     showList(cityInput, items, function (picked) {
-                        cityInput.value = picked.name;
-                        state.cityRef = picked.ref;
-                        state.cityName = picked.name;
-                        branchInput.value = '';
+                        // НП: у поле йде повна назва з областю («м. Київ, Київська обл.») — так менеджер
+                        // не сплутає однойменні населені пункти; Meest віддає просто назву міста
+                        cityInput.value = picked.label || picked.name;
+                        state.cityRef = picked.ref || '';
+                        state.citySource = source;
+                        state.cityName = cityInput.value;
+                        branchInput.value = ''; state.branchName = '';
                         cityInput.dispatchEvent(new Event('change'));
+                        branchInput.dispatchEvent(new Event('change'));
                         branchInput.focus();
                     });
                 });
-            }, 300);
+            }, 250);
         });
 
         function loadBranches() {
-            if (!state.cityRef || manualProviders[provider()] || isCourier()) return;
+            var dir = branchDirectory();
+            if (!dir) return;
+            // НП шукає лише за ref міста (з довідника НП); Meest — і за назвою міста
+            if (dir === 'np' && (!state.cityRef || state.citySource !== 'np')) return;
+            if (dir === 'meest' && !(state.cityRef && state.citySource === 'meest') && cityInput.value.trim().length < 2) return;
             clearTimeout(branchTimer);
+            var q = branchInput.value.trim();
             branchTimer = setTimeout(function () {
-                fetchItems({ action: 'warehouses', city_ref: state.cityRef, search: branchInput.value.trim() }, function (items) {
+                getJSON('branch', branchUrl(q), function (items) {
                     showList(branchInput, items, function (picked) {
                         branchInput.value = picked.name;
                         state.branchName = picked.name;
@@ -318,24 +472,66 @@ document.addEventListener('DOMContentLoaded', function () {
             inp.addEventListener('blur', function () { setTimeout(function () { hideList(inp); }, 150); });
         });
 
-        function applyDeliveryMode() {
-            var placeholder = isCourier() ? 'Адреса: вулиця, будинок, квартира'
-                : (manualProviders[provider()] ? 'Відділення або індекс' : 'Відділення');
-            branchInput.setAttribute('placeholder', placeholder);
-            hideList(cityInput); hideList(branchInput);
+        /* Самовивіз: перевізник і поля міста/відділення не потрібні — ховаємо їх
+           і показуємо адресу складу. Значення підставляємо, щоб валідація кроку
+           (усі поля непорожні) працювала без окремого винятку. */
+        var pickupNote = page.querySelector('[data-pickup-note]');
+        var carrierRow = page.querySelector('.cart__data-deivery');
+        var citySuggest = cityInput.closest('.cart__suggest');
+        var branchSuggest = branchInput.closest('.cart__suggest');
+        var wasPickup = isPickup();
+
+        function applyPickupMode() {
+            var on = isPickup();
+
+            if (pickupNote) pickupNote.hidden = !on;
+            if (carrierRow) carrierRow.style.display = on ? 'none' : '';
+            if (citySuggest) citySuggest.style.display = on ? 'none' : '';
+            if (branchSuggest) branchSuggest.style.display = on ? 'none' : '';
+
+            if (on) {
+                cityInput.value = pickupNote ? (pickupNote.dataset.city || '') : '';
+                branchInput.value = pickupNote ? (pickupNote.dataset.address || '') : '';
+                state.cityRef = ''; state.citySource = '';
+                state.cityName = cityInput.value;
+                state.branchName = branchInput.value;
+            } else if (wasPickup) {
+                // повернулись із самовивозу — адресу складу з полів прибираємо
+                cityInput.value = ''; branchInput.value = '';
+                state.cityRef = ''; state.citySource = ''; state.cityName = ''; state.branchName = '';
+            }
+            wasPickup = on;
+
+            cityInput.dispatchEvent(new Event('change'));
         }
-        deliverySelect.addEventListener('change', applyDeliveryMode);
-        if (deliveryType) deliveryType.addEventListener('change', applyDeliveryMode);
+
+        function applyDeliveryMode() {
+            var p = provider();
+            var placeholder;
+            if (isCourier()) placeholder = 'Адреса: вулиця, будинок, квартира';
+            else if (p === 'ukrposhta') placeholder = 'Номер відділення або поштовий індекс (вручну)';
+            else if (p === 'meest') placeholder = 'Відділення або поштомат Meest';
+            else placeholder = 'Відділення або поштомат';
+            branchInput.setAttribute('placeholder', placeholder);
+            cityInput.setAttribute('placeholder', 'Місто');
+            hideList(cityInput); hideList(branchInput);
+            applyPickupMode();
+        }
 
         deliverySelect.addEventListener('change', function () {
-            cityInput.value = ''; branchInput.value = '';
-            state.cityRef = ''; state.cityName = ''; state.branchName = '';
-            hideList(cityInput); hideList(branchInput);
+            // ref міста належить довіднику одного перевізника — для іншого він нічого не означає
+            if (state.citySource && state.citySource !== citySource()) {
+                cityInput.value = '';
+                state.cityRef = ''; state.citySource = ''; state.cityName = '';
+            }
+            branchInput.value = ''; state.branchName = '';
+            applyDeliveryMode();
         });
         if (deliveryType) deliveryType.addEventListener('change', function () {
-            branchInput.value = ''; state.branchName = '';
-            hideList(branchInput);
+            if (!isPickup() && !wasPickup) { branchInput.value = ''; state.branchName = ''; }
+            applyDeliveryMode();
         });
+        applyDeliveryMode();
     }
 
     /* ---- Крок "Перевірка даних" ---- */
@@ -355,12 +551,17 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         var b3 = checkBlocks[2].querySelectorAll('.cart__check-descr');
         if (b3.length >= 2 && deliverySelect) {
-            b3[0].textContent = deliverySelect.options[deliverySelect.selectedIndex].text + (isCourier() ? ' (кур’єр)' : ' (відділення)');
-            b3[1].textContent = (cityInput.value ? cityInput.value + ', ' : '') + (branchInput.value || '—');
+            b3[0].textContent = isPickup()
+                ? 'Самовивіз'
+                : deliverySelect.options[deliverySelect.selectedIndex].text + (isCourier() ? ' (кур’єр)' : ' (відділення)');
+            b3[1].textContent = (cityInput.value ? cityInput.value + ', ' : '') + (branchInput.value || '—')
+                + ((otherRecipient && otherRecipient.checked && recipientName.value.trim())
+                    ? ' · отримувач: ' + recipientName.value.trim() + (((recipientPhoneFull && recipientPhoneFull.value) || recipientPhone.value).trim() ? ', ' + ((recipientPhoneFull && recipientPhoneFull.value) || recipientPhone.value).trim() : '')
+                    : '');
         }
     }
 
-    /* ---- Авторизація по коду на email (обовʼязкова перед оплатою) ---- */
+    /* ---- Авторизація по коду на email (з 2026-12-08 не використовується: оформлення без реєстрації) ---- */
     var authState = { logged: false, checked: false };
 
     function checkAuth() {
@@ -515,21 +716,26 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     /* ---- Сабміт замовлення ---- */
+    // згода на обробку даних: без неї кнопка не активна, а сервер відповість 422
+    var consentBox = page.querySelector('[data-consent]');
+    var consentWrap = page.querySelector('[data-consent-wrap]');
+    var submitBtn = page.querySelector('#checkout-submit');
+    function syncConsent() {
+        if (!consentBox || !submitBtn) return;
+        var ok = consentBox.checked;
+        submitBtn.disabled = !ok;
+        submitBtn.classList.toggle('btn-disabled', !ok);
+    }
+    if (consentBox) consentBox.addEventListener('change', syncConsent);
+    syncConsent();
+
     function submitOrder(btn) {
         if (!cart.length) return;
-        // без підтвердженого email замовлення/оплату не пускаємо
-        if (!authState.logged) {
-            checkAuth().then(function (logged) {
-                if (logged) {
-                    submitOrder(btn);
-                } else {
-                    var emailVal = page.querySelector('input[name="email"]').value.trim();
-                    if (!emailVal) { alert('Вкажіть email — на нього прийде код підтвердження.'); return; }
-                    openAuthPopup(function () { submitOrder(btn); });
-                }
-            });
-            return;
-        }
+        if (consentBox && !consentBox.checked) { syncConsent(); if (consentWrap) consentWrap.classList.add('is-invalid'); return; }
+        // оформлення без входу й без реєстрації (як на autochemicals, 2026-12-08): код на пошту не просимо,
+        // пошта необовʼязкова — якщо вписана, перевіряємо формат
+        var emailVal = page.querySelector('input[name="email"]').value.trim();
+        if (emailVal && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailVal)) { hpToast('Перевірте email або залиште поле порожнім.'); return; }
         var telFullInput = page.querySelector('input[name="tel-full"]');
         var telInput = page.querySelector('input[name="tel"]');
         var payload = {
@@ -540,12 +746,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 email: page.querySelector('input[name="email"]').value.trim(),
             },
             delivery: {
-                method: deliverySelect ? deliverySelect.value : '',
+                method: (deliveryType && deliveryType.value === 'pickup') ? 'pickup' : (deliverySelect ? deliverySelect.value : ''),
                 type: deliveryType ? deliveryType.value : 'branch',
                 city: cityInput ? cityInput.value.trim() : '',
                 branch: branchInput ? branchInput.value.trim() : '',
             },
+            recipient: (otherRecipient && otherRecipient.checked)
+                ? { name: recipientName.value.trim(), phone: ((recipientPhoneFull && recipientPhoneFull.value) || recipientPhone.value).trim() }
+                : null,
             payment: (page.querySelector('input[name="payment_method"]:checked') || { value: 'cod' }).value,
+            consent: consentBox ? consentBox.checked : true,
         };
         btn.setAttribute('disabled', 'disabled');
         btn.classList.add('btn-disabled');
@@ -583,49 +793,37 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             })
             .catch(function () {
-                alert('Не вдалося оформити замовлення. Спробуйте ще раз або зателефонуйте нам.');
+                hpToast('Не вдалося оформити замовлення. Спробуйте ще раз або зателефонуйте нам.');
                 btn.removeAttribute('disabled');
                 btn.classList.remove('btn-disabled');
             });
     }
 
-    /* ---- Телефон з кодом країни (той самий патерн, що й на головній) ---- */
-    (function () {
-        var countrySelect = page.querySelector('.cart__phone-country');
-        var phoneInput = page.querySelector('.cart__phone input[name="tel"]');
-        var phoneFull = page.querySelector('.cart__phone input[name="tel-full"]');
-        if (!countrySelect || !phoneInput || !phoneFull) return;
+    /* ---- Телефон з кодом країни: intl-tel-input (window.hydroPhone з hydrophob.js) ----
+       Однією функцією для телефона замовника і телефона отримувача; у *-full — повний номер. */
+    function initPhone(phoneInput, phoneFull) {
+        if (!phoneInput || !phoneFull || !window.hydroPhone) return;
 
-        var CTRY = [["UA","🇺🇦",380,9,9],["PL","🇵🇱",48,9,9],["DE","🇩🇪",49,10,11],["GB","🇬🇧",44,10,10],["US","🇺🇸",1,10,10],["CA","🇨🇦",1,10,10],["CZ","🇨🇿",420,9,9],["SK","🇸🇰",421,9,9],["FR","🇫🇷",33,9,9],["IT","🇮🇹",39,9,10],["ES","🇪🇸",34,9,9],["NL","🇳🇱",31,9,9],["AT","🇦🇹",43,10,11],["CH","🇨🇭",41,9,9],["SE","🇸🇪",46,9,9],["NO","🇳🇴",47,8,8],["DK","🇩🇰",45,8,8],["FI","🇫🇮",358,9,10],["LT","🇱🇹",370,8,8],["LV","🇱🇻",371,8,8],["EE","🇪🇪",372,7,8],["MD","🇲🇩",373,8,8],["RO","🇷🇴",40,9,9],["BG","🇧🇬",359,8,9],["TR","🇹🇷",90,10,10],["GE","🇬🇪",995,9,9],["IL","🇮🇱",972,9,9],["AE","🇦🇪",971,9,9],["KZ","🇰🇿",7,10,10],["AZ","🇦🇿",994,9,9]];
-
-        countrySelect.innerHTML = CTRY.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + ' +' + c[2] + '</option>'; }).join('');
-        var def = (countrySelect.dataset.defaultCountry || 'UA').toUpperCase();
-        countrySelect.value = CTRY.some(function (c) { return c[0] === def; }) ? def : 'UA';
-
-        function cur() { return CTRY.find(function (c) { return c[0] === countrySelect.value; }) || CTRY[0]; }
+        var iti = window.hydroPhone(phoneInput);
 
         function format() {
-            var c = cur();
-            var d = phoneInput.value.replace(/\D/g, '');
-            var code = String(c[2]);
-            if (d.indexOf(code) === 0 && d.length > c[4]) d = d.slice(code.length);
-            if (c[0] === 'UA' && d.charAt(0) === '0') d = d.slice(1);
-            d = d.slice(0, c[4]);
-            var groups = c[0] === 'UA' ? [2, 3, 2, 2] : [3, 3, 5];
-            var out = '', pos = 0;
-            for (var g = 0; g < groups.length && pos < d.length; g++) {
-                if (out) out += ' ';
-                out += d.slice(pos, pos + groups[g]);
-                pos += groups[g];
-            }
-            phoneInput.value = out;
-            var valid = d.length >= c[3] && d.length <= c[4];
-            phoneFull.value = valid ? '+' + code + d : '';
-            phoneInput.classList.toggle('phone-invalid', d.length > 0 && !valid);
+            var full = window.hydroPhoneFull(iti, phoneInput);
+            phoneFull.value = full;
+            phoneInput.classList.toggle('phone-invalid', phoneInput.value.trim() !== '' && !full);
             phoneFull.dispatchEvent(new Event('change'));
         }
 
         phoneInput.addEventListener('input', format);
-        countrySelect.addEventListener('change', function () { format(); phoneInput.focus(); });
-    })();
+        phoneInput.addEventListener('countrychange', function () { format(); phoneInput.focus(); });
+    }
+
+    initPhone(
+        page.querySelector('.cart__phone:not([data-recipient-phone]) input[name="tel"]'),
+        page.querySelector('.cart__phone:not([data-recipient-phone]) input[name="tel-full"]')
+    );
+
+    initPhone(
+        page.querySelector('[data-recipient-phone] input[name="recipient-phone"]'),
+        page.querySelector('[data-recipient-phone] input[name="recipient-phone-full"]')
+    );
 });

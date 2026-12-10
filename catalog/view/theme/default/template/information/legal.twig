@@ -8,7 +8,7 @@
     <title>{{ meta_title }}</title>
     <meta name="description" content="{{ meta_description }}">
     {% if meta_keywords %}<meta name="keywords" content="{{ meta_keywords }}">{% endif %}
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="{% if noindex %}noindex, nofollow{% else %}index, follow{% endif %}">
     <link rel="canonical" href="{{ canonical }}">
     <meta property="og:type" content="article">
     <meta property="og:title" content="{{ meta_title }}">

@@ -44,15 +44,31 @@ class ControllerCheckoutHydroCheckout extends Controller {
 			'menu_footer_info'     => $this->model_design_hydro_menu->getMenu('footer_info', false),
 			'menu_footer_products' => $this->model_design_hydro_menu->getMenu('footer_products', false),
 		);
+		$this->load->model('design/hydro_layout');
+		$menuVars['footer_telegram'] = $this->model_design_hydro_layout->telegram();
 		$data['header'] = $this->load->view('common/home/header', array_merge(array('hydro_lang' => 'UA'), $menuVars));
 		$data['footer'] = $this->load->view('common/home/footer', $menuVars);
 		$data['carriers'] = $carriers;
 
+		// повернення з платіжки: показуємо, чому замовлення не оформлене
+		$state = isset($this->request->get['payment']) ? (string)$this->request->get['payment'] : '';
+		$notices = array(
+			'declined'  => 'Банк відхилив оплату. Замовлення не створене — спробуй іншу картку або обери інший спосіб оплати.',
+			'cancelled' => 'Оплату не завершено, тому замовлення не створене. Можна спробувати ще раз або обрати оплату при отриманні.',
+			'failed'    => 'Оплата не пройшла. Замовлення не створене — спробуй ще раз.',
+		);
+		$data['payment_notice'] = isset($notices[$state]) ? $notices[$state] : '';
+
+		// самовивіз: адреса зі структурованих даних організації (Design → SEO)
+		$org = $seoJson['org'] ?? array();
+		$data['pickup_city'] = (string)($org['addressLocality'] ?? 'Київ');
+		$data['pickup_address'] = (string)($org['streetAddress'] ?? '');
+
 		// Активні способи оплати (список синхронний з api/order.php -> hydro_payment_methods)
 		$payments = array();
 		$defs = array(
-			'cod'           => array('title' => 'Накладений платіж', 'setting_title' => ''),
 			'wayforpay'     => array('title' => 'Оплата карткою онлайн', 'setting_title' => 'payment_wayforpay_title'),
+			'cod'           => array('title' => 'Накладений платіж', 'setting_title' => ''),
 			'bank_transfer' => array('title' => 'Банківський переказ', 'setting_title' => ''),
 		);
 		$lang_id = (int)$this->config->get('config_language_id');
@@ -71,9 +87,10 @@ class ControllerCheckoutHydroCheckout extends Controller {
 		$data['home_url'] = $this->url->link('common/home');
 		$data['success_url'] = '/success';
 		$data['products_url'] = $this->url->link('extension/module/catalog_api/products');
-		$data['shipping_url'] = 'api/shipping.php';
+		$data['shipping_url'] = 'api/shipping.php'; // старий довідник; з 2026-12-09 JS бере підказки з checkout/novaposhta і checkout/meest
 		$data['order_url'] = 'api/order.php';
-		$data['asset_version'] = (string)@filemtime($root . 'catalog/view/theme/default/stylesheet/hydrophob.css') ?: '1';
+		// версія статики: найсвіжіший із css і js чекауту (статика кешується на рік, тож правка JS теж має міняти ?v)
+		$data['asset_version'] = (string)max((int)@filemtime($root . 'catalog/view/theme/default/stylesheet/hydrophob.css'), (int)@filemtime($root . 'catalog/view/theme/default/javascript/hydrophob-checkout.js'), (int)@filemtime($root . 'catalog/view/theme/default/javascript/hydrophob.js'), 1);
 
 		$this->response->setOutput($this->load->view('checkout/hydro_checkout', $data));
 	}

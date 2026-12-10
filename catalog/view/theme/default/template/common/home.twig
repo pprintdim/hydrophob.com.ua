@@ -8,7 +8,7 @@
     <title>{{ meta.title }}</title>
     <meta name="description" content="{{ meta.description }}">
     <meta name="keywords" content="{{ meta.keywords }}">
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="{% if noindex %}noindex, nofollow{% else %}index, follow{% endif %}">
     <link rel="canonical" href="{{ canonical }}">
     <link rel="alternate" hreflang="uk" href="https://hydrophob.com.ua/">
     {% if lang_ru %}<link rel="alternate" hreflang="ru" href="https://hydrophob.com.ua/ru">{% endif %}
@@ -70,8 +70,10 @@
     <link rel="stylesheet" href="catalog/view/javascript/vendor/swiper-bundle.min.css">
     <link rel="stylesheet" href="catalog/view/javascript/vendor/leaflet.css" media="print" onload="this.media='all'">
     {% if preload_poster %}<link rel="preload" as="image" href="{{ preload_poster }}" fetchpriority="high">{% endif %}
+    <link rel="stylesheet" href="catalog/view/theme/default/vendor/intlTelInput.css">
     <link rel="stylesheet" href="catalog/view/theme/default/stylesheet/hydrophob.css?v={{ asset_version }}">
     <script type="application/ld+json">{{ schema_json|raw }}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Hydrophob","url":"https://hydrophob.com.ua/","logo":"https://hydrophob.com.ua/image/hydrophob/logo.png","contactPoint":[{"@type":"ContactPoint","contactType":"customer service","telephone":"+380731081212","email":"hydrophob@ukr.net","areaServed":"UA","availableLanguage":["uk","ru"]}]}</script>
     <script>window.HYDRO_LANG = "{{ hydro_lang|default('UA') }}";</script>
     {# прогрів роликів під прелоадером — має бути в <head>, до inline-скрипта прелоадера #}
     {% if show_preloader %}<script src="catalog/view/theme/default/javascript/video-warmup.js?v={{ warmup_version }}"></script>{% endif %}
@@ -144,11 +146,13 @@
     {{ popup_about }}
     {{ popup_category }}
     {{ popup_delivery }}
+    {{ popup_quick_order }}
     {{ cart }}
     {{ cookie }}
 
     <script src="catalog/view/javascript/vendor/leaflet.js"></script>
     <script src="catalog/view/javascript/vendor/swiper-bundle.min.js"></script>
+    <script src="catalog/view/theme/default/vendor/intlTelInput.min.js"></script>
     <script src="catalog/view/theme/default/javascript/hydrophob.js?v={{ asset_version }}"></script>
 </body>
 </html>

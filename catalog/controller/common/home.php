@@ -101,7 +101,11 @@ class ControllerCommonHome extends Controller {
 		$shared['lang_ru'] = in_array('ru-ru', $active, true);
 		$shared['lang_en'] = in_array('en-gb', $active, true);
 
-		$partials = array('header', 'popup_video', 'popup_photo', 'popup_product', 'popup_about', 'popup_category', 'popup_delivery', 'cart', 'footer', 'cookie');
+		$partials = array('header', 'popup_video', 'popup_photo', 'popup_product', 'popup_about', 'popup_category', 'popup_delivery', 'popup_quick_order', 'cart', 'footer', 'cookie');
+		$shared['lead_url'] = $this->url->link('common/lead/send', '', true);
+		$shared['default_phone_country'] = $env['DEFAULT_PHONE_COUNTRY'] ?? 'UA';
+		$this->load->model('design/hydro_layout');
+		$shared['footer_telegram'] = $this->model_design_hydro_layout->telegram();
 		$sections = array();
 		foreach ($partials as $section) {
 			$sections[$section] = $this->load->view('common/home/' . $section, $shared);
@@ -125,6 +129,8 @@ class ControllerCommonHome extends Controller {
 			$data['canonical'] = rtrim($baseUrl, '/') . $langPath[$hydroLang];
 		}
 		$data['og_locale'] = $seo['locales'][$lang] ?? 'uk_UA';
+		// гейт індексації (Налаштування → Сервер); X-Robots-Tag ставить startup/startup
+		$data['noindex'] = (bool)$this->config->get('config_noindex');
 		$data['site_name'] = $seo['siteName'] ?? 'Hydrophob';
 		$data['og_image'] = $baseUrl . ($seo['ogImage'] ?? 'img/og-image.jpg');
 		$data['twitter_site'] = (string)($seo['twitter'] ?? '');
@@ -140,7 +146,9 @@ class ControllerCommonHome extends Controller {
 			'ads'      => trim((string)$this->config->get('config_analytics_ads')),
 			'adsLabel' => trim((string)$this->config->get('config_analytics_ads_label')),
 		);
-		$data['asset_version'] = (string)@filemtime(DIR_APPLICATION . '../catalog/view/theme/default/stylesheet/hydrophob.css') ?: '1';
+		// версія = найсвіжіший із css/js теми, щоб правка будь-якого з них скидала кеш браузера
+		$theme = DIR_APPLICATION . '../catalog/view/theme/default/';
+		$data['asset_version'] = (string)max(1, (int)@filemtime($theme . 'stylesheet/hydrophob.css'), (int)@filemtime($theme . 'javascript/hydrophob.js'), (int)@filemtime($theme . 'javascript/hydrophob-checkout.js'));
 
 		// Фавікон — з налаштувань (config_icon), фолбек — старий шлях
 		$configIcon = (string)$this->config->get('config_icon');
@@ -542,12 +550,12 @@ class ControllerCommonHome extends Controller {
 		$last = isset($parts[1]) ? $parts[1] : 0;
 		$first = isset($parts[2]) ? $parts[2] : 0;
 
-		if ($first === 0 || $now - $first > $month) {
+		// велком — лише при першому заході на головну (2026-12-09): без повторів і без скидання через місяць
+		if ($first === 0) {
 			$first = $now;
-			$shows = 0;
 		}
 
-		$show = ($shows === 0) || ($shows < 4 && $now - $last > 6 * 3600 && mt_rand(1, 100) <= 20);
+		$show = ($shows === 0);
 
 		if ($show) {
 			$shows++;
@@ -555,7 +563,7 @@ class ControllerCommonHome extends Controller {
 		}
 
 		$secure = isset($this->request->server['HTTPS']) && $this->request->server['HTTPS'] && $this->request->server['HTTPS'] != 'off';
-		setcookie('hydro_welcome', $shows . '|' . $last . '|' . $first, $first + $month, '/', '', $secure, true);
+		setcookie('hydro_welcome', $shows . '|' . $last . '|' . $first, $now + 5 * 365 * 86400, '/', '', $secure, true);
 
 		return $show;
 	}

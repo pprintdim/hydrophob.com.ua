@@ -34,6 +34,7 @@ class ControllerInformationLegal extends Controller {
 		$data['title'] = $page['title'];
 		$data['content'] = $page['html'];
 		$data['canonical'] = $baseUrl . $key;
+		$data['noindex'] = (bool)$this->config->get('config_noindex');
 		$data['home'] = $this->url->link('common/home');
 
 		// Фавікон — з налаштувань, як на решті сторінок
@@ -49,9 +50,11 @@ class ControllerInformationLegal extends Controller {
 			'menu_footer_info'     => $this->model_design_hydro_menu->getMenu('footer_info', false),
 			'menu_footer_products' => $this->model_design_hydro_menu->getMenu('footer_products', false),
 		);
+		$this->load->model('design/hydro_layout');
+		$menuVars['footer_telegram'] = $this->model_design_hydro_layout->telegram();
 		$data['header'] = $this->load->view('common/home/header', array_merge(array('hydro_lang' => 'UA'), $menuVars));
 		$data['footer'] = $this->load->view('common/home/footer', $menuVars);
-		$data['asset_version'] = (string)@filemtime(DIR_APPLICATION . '../catalog/view/theme/default/stylesheet/hydrophob.css') ?: '1';
+		$data['asset_version'] = (string)max(1, (int)@filemtime(DIR_APPLICATION . '../catalog/view/theme/default/stylesheet/hydrophob.css'), (int)@filemtime(DIR_APPLICATION . '../catalog/view/theme/default/javascript/hydrophob.js'), (int)@filemtime(DIR_APPLICATION . '../catalog/view/theme/default/javascript/hydrophob-checkout.js'));
 
 		$this->response->setOutput($this->load->view('information/legal', $data));
 	}

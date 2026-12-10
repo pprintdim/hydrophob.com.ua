@@ -9,12 +9,12 @@
     <meta name="description" content="{{ meta_description }}">
     {% if meta_keywords %}<meta name="keywords" content="{{ meta_keywords }}">{% endif %}
     <meta name="robots" content="noindex, follow">
-    <link rel="canonical" href="https://hydrophob.net.ua/checkout">
+    <link rel="canonical" href="https://hydrophob.com.ua/checkout">
     <meta property="og:type" content="website">
     <meta property="og:title" content="{{ meta_title }}">
     <meta property="og:description" content="{{ meta_description }}">
-    <meta property="og:url" content="https://hydrophob.net.ua/checkout">
-    <meta property="og:image" content="https://hydrophob.net.ua/img/og-image.jpg">
+    <meta property="og:url" content="https://hydrophob.com.ua/checkout">
+    <meta property="og:image" content="https://hydrophob.com.ua/img/og-image.jpg">
     <link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
     <link rel="icon" href="/favicon-48.png" type="image/png" sizes="48x48">
@@ -23,6 +23,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="catalog/view/theme/default/vendor/intlTelInput.css">
     <link rel="stylesheet" href="catalog/view/theme/default/stylesheet/hydrophob.css?v={{ asset_version }}">
     <script>
         window.HYDRO_CHECKOUT = {
@@ -77,6 +78,7 @@
                             </div>
 
 
+                            {% if payment_notice %}<p class="cart__notice">{{ payment_notice }}</p>{% endif %}
                             <div class="cart__data cart-content hide-block">
                                 <div class="cart__data-top cart-top">
                                     <h3 class="cart__data-title cart-name">
@@ -89,11 +91,10 @@
                                 <div class="cart__data-block">
                                     <input class="cart__data-input cart__data-fill" type="text" name="name" placeholder="ПІБ">
                                     <div class="cart__phone">
-                                        <select class="cart__phone-country cart__data-select" name="tel-country" aria-label="Код країни" data-default-country="{{ default_phone_country }}"></select>
-                                        <input class="cart__data-input" type="tel" name="tel" placeholder="Телефон" autocomplete="tel">
+                                        <input class="cart__data-input" type="tel" name="tel" placeholder="Телефон" autocomplete="tel" data-phone-input data-default-country="{{ default_phone_country }}">
                                         <input type="hidden" name="tel-full">
                                     </div>
-                                    <input class="cart__data-input" type="email" name="email" placeholder="Email">
+                                    <input class="cart__data-input" type="email" name="email" placeholder="Email (необовʼязково)" aria-label="Email (необовʼязково)" autocomplete="email">
                                 </div>
                                 <div class="cart__data-block">
                                     <div class="cart__data-deivery cart__data-fill">
@@ -111,7 +112,10 @@
                                     <select name="delivery-type" class="cart__data-select cart__data-fill">
                                         <option value="branch" selected>У відділення</option>
                                         <option value="courier">Кур'єром на адресу</option>
+                                        <option value="pickup">Самовивіз зі складу</option>
                                     </select>
+                                    {# самовивіз: замість міста й відділення показуємо адресу складу #}
+                                    <p class="cart__data-pickup cart__data-fill" data-pickup-note hidden data-city="{{ pickup_city }}" data-address="{{ pickup_address }}">{{ pickup_city }}, {{ pickup_address }}</p>
                                     <div class="cart__suggest cart__data-fill">
                                         <input class="cart__data-input" type="text" name="delivery-city" placeholder="Місто" autocomplete="off">
                                         <ul class="cart__suggest-list"></ul>
@@ -119,6 +123,16 @@
                                     <div class="cart__suggest cart__data-fill">
                                         <input class="cart__data-input" type="text" name="delivery-branch" placeholder="Відділення" autocomplete="off">
                                         <ul class="cart__suggest-list"></ul>
+                                    </div>
+                                    {# посилку може отримувати інша людина — її дані їдуть у доставку #}
+                                    <label class="cart__data-check cart__data-fill">
+                                        <input type="checkbox" name="other-recipient" value="1">
+                                        <span>Замовлення отримає інша людина</span>
+                                    </label>
+                                    <input class="cart__data-input cart__data-fill" type="text" name="recipient-name" placeholder="ПІБ отримувача" autocomplete="off" disabled hidden>
+                                    <div class="cart__phone cart__data-fill" data-recipient-phone hidden>
+                                        <input class="cart__data-input" type="tel" name="recipient-phone" placeholder="Телефон отримувача" autocomplete="off" data-phone-input data-default-country="{{ default_phone_country }}" disabled>
+                                        <input type="hidden" name="recipient-phone-full" disabled>
                                     </div>
                                 </div>
                             </div>
@@ -139,7 +153,7 @@
                                 </div>
                                 {% if payments|length %}
                                 <div class="cart__payment" id="checkout-payments">
-                                    <p class="cart__check-title" style="margin-bottom:10px;">Спосіб оплати</p>
+                                    <p class="cart__check-title cart__payment-title">Спосіб оплати</p>
                                     {% for code, title in payments %}
                                     <label class="cart__payment-option">
                                         <input type="radio" name="payment_method" value="{{ code }}"{% if loop.first %} checked{% endif %} />
@@ -189,9 +203,13 @@
                                     </div>
                                 </div>
                             </div>
+                            <label class="cart__consent hide-block" data-consent-wrap>
+                                <input type="checkbox" name="consent" value="1" data-consent>
+                                <span>Погоджуюся з <a href="privacy" target="_blank" rel="noopener">політикою конфіденційності</a> та <a href="offer" target="_blank" rel="noopener">публічною офертою</a></span>
+                            </label>
                             <div class="cart__bottom cart-bottom hide-block">
                                 <button class="cart__back btn-2" type="button">Назад</button>
-                                <button class="cart__next btn" type="button" id="checkout-submit">Оформити замовлення</button>
+                                <button class="cart__next btn btn-disabled" type="button" id="checkout-submit" disabled>Оформити замовлення</button>
                             </div>
 
                         </div>
@@ -227,6 +245,7 @@
 
     {{ footer }}
     <script src="catalog/view/javascript/vendor/swiper-bundle.min.js"></script>
+    <script src="catalog/view/theme/default/vendor/intlTelInput.min.js"></script>
     <script src="catalog/view/theme/default/javascript/hydrophob.js?v={{ asset_version }}"></script>
     <script src="catalog/view/theme/default/javascript/hydrophob-checkout.js?v={{ asset_version }}"></script>
 </body>

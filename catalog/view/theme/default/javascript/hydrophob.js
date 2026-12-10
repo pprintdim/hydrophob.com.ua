@@ -1102,6 +1102,8 @@ document.addEventListener('DOMContentLoaded', function() {
         productsNumber.textContent = count + ' ' + plural(count);
         updateCartFab();
         window.hydroCartCount = function () { return count; };
+        // плашка купівлі й «купити в один клік» стежать за складом кошика
+        window.dispatchEvent(new CustomEvent('hydro:cart'));
         // порожній кошик — автоматично закриваємо (не показуємо пусту форму)
         if (count === 0 && cartSection.classList.contains('active')) {
             cartSection.classList.remove('active');
@@ -1531,7 +1533,7 @@ document.addEventListener('DOMContentLoaded', function() {
 /* ===== Юзабіліті: Esc закриває будь-який відкритий попап ===== */
 document.addEventListener('keydown', function(e) {
     if (e.key !== 'Escape') return;
-    const active = document.querySelector('.popupProduct.active, .popupAbout.active, .popupCategory.active, .popupDelivery.active, .popupVideo.active, .popupPhoto.active');
+    const active = document.querySelector('.popupProduct.active, .popupAbout.active, .popupCategory.active, .popupDelivery.active, .popupQuick.active, .popupVideo.active, .popupPhoto.active');
     if (active) {
         active.classList.remove('active');
         document.body.classList.remove('no-scroll');
@@ -1722,17 +1724,56 @@ document.addEventListener('DOMContentLoaded', function () {
 
 /* ===== Плаваюча кнопка дзвінка: зʼявляється після 40% прокрутки ===== */
 (function () {
-    const fab = document.querySelector('[data-call-fab]');
-    if (!fab) return;
+    const fabs = document.querySelectorAll('[data-call-fab]');
+    if (!fabs.length) return;
     const tick = () => {
         const max = document.documentElement.scrollHeight - window.innerHeight;
-        fab.classList.toggle('is-visible', max > 0 && window.scrollY / max >= 0.4);
+        const show = max > 0 && window.scrollY / max >= 0.4;
+        fabs.forEach((fab) => fab.classList.toggle('is-visible', show));
     };
     window.addEventListener('scroll', tick, { passive: true });
     window.addEventListener('resize', tick);
     tick();
 })();
 
+
+/* ===== Маски телефонів з вибором країни (intl-tel-input, як на hydrophob.ua) =====
+   Поля [data-phone-input]: прапорець + код країни (типово +380), strictMode пускає
+   лише цифри в межах довжини. hydroPhoneFull() дає повний міжнародний номер або ''
+   (поки номер невалідний). Перед сабмітом форми у саме поле пишеться повний номер;
+   бекенд (common/lead, api/order.php) ще раз нормалізує до +380… */
+window.hydroPhone = function (input) {
+    if (!input || !window.intlTelInput) return null;
+    if (input.hydroIti) return input.hydroIti;
+    input.hydroIti = window.intlTelInput(input, {
+        initialCountry: (input.dataset.defaultCountry || 'ua').toLowerCase(),
+        separateDialCode: true,
+        strictMode: true,
+        utilsScript: 'https://cdn.jsdelivr.net/npm/intl-tel-input@23/build/js/utils.js',
+    });
+    return input.hydroIti;
+};
+window.hydroPhoneFull = function (iti, input) {
+    let digits = input.value.replace(/\D/g, '');
+    if (!digits) return '';
+    const valid = iti ? iti.isValidNumber() : null;
+    if (valid === true) return iti.getNumber();
+    if (valid === false) return '';
+    // utils ще не довантажились (або вендор не завантажився) — проста перевірка довжини
+    const data = (iti && iti.getSelectedCountryData()) || { iso2: 'ua', dialCode: '380' };
+    const dial = String(data.dialCode || '380');
+    if (data.iso2 === 'ua' && digits.charAt(0) === '0') digits = digits.slice(1);
+    const ok = dial === '380' ? digits.length === 9 : digits.length >= 7 && digits.length <= 12;
+    return ok ? '+' + dial + digits : '';
+};
+// capture-фаза: повний номер у полі раніше, ніж сабміт-обробник збере FormData
+document.addEventListener('submit', (event) => {
+    if (!event.target.querySelectorAll) return;
+    event.target.querySelectorAll('[data-phone-input]').forEach((input) => {
+        const full = window.hydroPhoneFull(input.hydroIti, input);
+        if (full) input.value = full;
+    });
+}, true);
 
 /* ===== Форма зворотного дзвінка: код країни, маска телефону, ajax на common/lead/send =====
    Кнопка активна лише коли є імʼя, валідний телефон і згода; після успіху форму
@@ -1742,7 +1783,6 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!form) return;
 
     const nameInput = form.querySelector('input[name="name"]');
-    const countrySelect = form.querySelector('.callback__phone select');
     const phoneInput = form.querySelector('input[name="tel"]');
     const phoneFull = form.querySelector('input[name="phone"]');
     const consent = form.querySelector('input[name="consent"]');
@@ -1750,35 +1790,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const success = form.parentNode.querySelector('.callback__success');
     const errorFor = (key) => form.querySelector('[data-error-for="' + key + '"]');
 
-    // той самий довідник, що в чекауті: код, мінімум і максимум цифр
-    const CTRY = [["UA","🇺🇦",380,9,9],["PL","🇵🇱",48,9,9],["DE","🇩🇪",49,10,11],["GB","🇬🇧",44,10,10],["US","🇺🇸",1,10,10],["CZ","🇨🇿",420,9,9],["SK","🇸🇰",421,9,9],["FR","🇫🇷",33,9,9],["IT","🇮🇹",39,9,10],["ES","🇪🇸",34,9,9],["NL","🇳🇱",31,9,9],["AT","🇦🇹",43,10,11],["CH","🇨🇭",41,9,9],["LT","🇱🇹",370,8,8],["LV","🇱🇻",371,8,8],["EE","🇪🇪",372,7,8],["MD","🇲🇩",373,8,8],["RO","🇷🇴",40,9,9],["BG","🇧🇬",359,8,9],["TR","🇹🇷",90,10,10],["GE","🇬🇪",995,9,9],["IL","🇮🇱",972,9,9],["AE","🇦🇪",971,9,9],["KZ","🇰🇿",7,10,10]];
-
-    if (countrySelect) {
-        countrySelect.innerHTML = CTRY.map((c) => '<option value="' + c[0] + '">' + c[1] + ' +' + c[2] + '</option>').join('');
-        const def = (countrySelect.dataset.defaultCountry || 'UA').toUpperCase();
-        countrySelect.value = CTRY.some((c) => c[0] === def) ? def : 'UA';
-    }
-
-    const cur = () => CTRY.find((c) => c[0] === (countrySelect ? countrySelect.value : 'UA')) || CTRY[0];
+    // маска intl-tel-input: прапорець + код країни, у hidden "phone" — повний номер
+    const iti = window.hydroPhone(phoneInput);
 
     function formatPhone() {
-        const c = cur();
-        let d = phoneInput.value.replace(/\D/g, '');
-        const code = String(c[2]);
-        if (d.indexOf(code) === 0 && d.length > c[4]) d = d.slice(code.length);
-        if (c[0] === 'UA' && d.charAt(0) === '0') d = d.slice(1);
-        d = d.slice(0, c[4]);
-        const groups = c[0] === 'UA' ? [2, 3, 2, 2] : [3, 3, 5];
-        let out = '', pos = 0;
-        for (let g = 0; g < groups.length && pos < d.length; g++) {
-            if (out) out += ' ';
-            out += d.slice(pos, pos + groups[g]);
-            pos += groups[g];
-        }
-        phoneInput.value = out;
-        const valid = d.length >= c[3] && d.length <= c[4];
-        phoneFull.value = valid ? '+' + code + d : '';
-        phoneInput.classList.toggle('phone-invalid', d.length > 0 && !valid);
+        const full = window.hydroPhoneFull(iti, phoneInput);
+        phoneFull.value = full;
+        phoneInput.classList.toggle('phone-invalid', phoneInput.value.trim() !== '' && !full);
     }
 
     function sync() {
@@ -1796,7 +1814,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     phoneInput.addEventListener('input', () => { formatPhone(); sync(); });
-    if (countrySelect) countrySelect.addEventListener('change', () => { formatPhone(); sync(); });
+    phoneInput.addEventListener('countrychange', () => { formatPhone(); sync(); });
     nameInput.addEventListener('input', sync);
     consent.addEventListener('change', sync);
     sync();
@@ -1823,6 +1841,133 @@ document.addEventListener('DOMContentLoaded', function () {
             })
             .catch(() => {
                 showErrors({ common: window.hydroT ? window.hydroT('callback.error') : 'Не вдалося надіслати заявку. Спробуйте ще раз.' });
+                sync();
+            });
+    });
+})();
+
+/* ===== Товар у кошику: «купити в один клік» вимикається =====
+   Кошик тут живе в localStorage (hydrophob_cart), тож стан однаковий і
+   після перезавантаження, і одразу після додавання (подія hydro:cart). */
+window.hydroInCart = function (id) {
+    if (!id) return false;
+    try {
+        var list = JSON.parse(localStorage.getItem('hydrophob_cart')) || [];
+        return list.some(function (item) { return String(item.id) === String(id) && Number(item.qty) > 0; });
+    } catch (e) {
+        return false;
+    }
+};
+(function () {
+    function syncQuick() {
+        document.querySelectorAll('.quick-order-open[data-product-id]').forEach(function (btn) {
+            var added = window.hydroInCart(btn.dataset.productId);
+            btn.disabled = added;
+            btn.toggleAttribute('data-fast-incart', added);
+        });
+    }
+    window.addEventListener('hydro:cart', syncQuick);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncQuick);
+    else syncQuick();
+})();
+
+
+/* ===== «Купити в один клік»: попап на картках каталогу, ajax на common/lead/send (form=quick_order) =====
+   Телефон — та сама маска й довідник кодів, що у формі зворотного дзвінка. */
+(function () {
+    const popup = document.querySelector('.popupQuick');
+    if (!popup) return;
+
+    const form = popup.querySelector('#quick-order-form');
+    const nameInput = form.querySelector('input[name="name"]');
+    const phoneInput = form.querySelector('input[name="tel"]');
+    const phoneFull = form.querySelector('input[name="phone"]');
+    const consent = form.querySelector('input[name="consent"]');
+    const productInput = form.querySelector('input[name="product"]');
+    const submit = form.querySelector('button[type="submit"]');
+    const success = popup.querySelector('.popupQuick__success');
+    const errorFor = (key) => form.querySelector('[data-error-for="' + key + '"]');
+
+    // маска intl-tel-input, як у формі зворотного дзвінка: у hidden "phone" — повний номер
+    const iti = window.hydroPhone(phoneInput);
+
+    function formatPhone() {
+        const full = window.hydroPhoneFull(iti, phoneInput);
+        phoneFull.value = full;
+        phoneInput.classList.toggle('phone-invalid', phoneInput.value.trim() !== '' && !full);
+    }
+
+    function sync() {
+        const ok = nameInput.value.trim() !== '' && phoneFull.value !== '' && consent.checked && productInput.value !== '';
+        submit.disabled = !ok;
+        submit.classList.toggle('btn-disabled', !ok);
+    }
+
+    function showErrors(errors) {
+        form.querySelectorAll('.callback__error').forEach((el) => { el.hidden = true; el.textContent = ''; });
+        Object.keys(errors || {}).forEach((key) => {
+            const box = errorFor(key === 'tel' ? 'phone' : key) || errorFor('common');
+            if (box) { box.textContent = errors[key]; box.hidden = false; }
+        });
+    }
+
+    function open(btn) {
+        productInput.value = btn.dataset.productId || '';
+        // назву беремо з картки (вона вже перекладена мовним перемикачем), а не з атрибута
+        const slide = btn.closest('.product__slide');
+        const titleEl = slide && slide.querySelector('.product__slide-title');
+        popup.querySelector('.popupQuick__product-title').textContent = (titleEl ? titleEl.textContent : btn.dataset.productTitle || '').trim();
+        popup.querySelector('.popupQuick__product-price').textContent = btn.dataset.productPrice || '';
+        form.hidden = false;
+        success.hidden = true;
+        showErrors({});
+        sync();
+        popup.classList.add('active');
+        document.body.classList.add('no-scroll');
+        nameInput.focus();
+    }
+
+    function close() {
+        popup.classList.remove('active');
+        document.body.classList.remove('no-scroll');
+    }
+
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.quick-order-open');
+        if (btn) { e.preventDefault(); open(btn); }
+    });
+    popup.querySelector('.popupQuick__close').addEventListener('click', close);
+    popup.addEventListener('click', (e) => { if (e.target === popup || e.target.classList.contains('container')) close(); });
+
+    phoneInput.addEventListener('input', () => { formatPhone(); sync(); });
+    phoneInput.addEventListener('countrychange', () => { formatPhone(); sync(); });
+    nameInput.addEventListener('input', sync);
+    consent.addEventListener('change', sync);
+
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (submit.disabled) return;
+        submit.disabled = true;
+        submit.classList.add('btn-disabled');
+        showErrors({});
+
+        fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then((r) => r.json())
+            .then((json) => {
+                if (json.success) {
+                    if (typeof gtag === 'function') gtag('event', 'generate_lead', { form: 'quick_order', item_id: productInput.value });
+                    form.reset();
+                    phoneFull.value = '';
+                    form.hidden = true;
+                    success.hidden = false;
+                    return;
+                }
+                const errors = json.errors || (typeof json.error === 'object' ? json.error : { common: json.error || '' });
+                showErrors(errors);
+                sync();
+            })
+            .catch(() => {
+                showErrors({ common: window.hydroT ? (window.hydroT('callback.error') || '') : '' });
                 sync();
             });
     });
@@ -1936,8 +2081,15 @@ document.addEventListener('DOMContentLoaded', function () {
         to.textTransform = from.textTransform;
     }
 
+    /* ПК: плашка знизу. Телефон: зверху, одразу під шапкою (її нижній край
+       міряємо щоразу — шапка fixed і міняє висоту). */
     function place() {
-        if (!bar || !desktop.matches) return;
+        if (!bar) return;
+
+        if (desktop.matches) {
+            document.documentElement.style.setProperty('--hp-buybar-top', '0px');
+            return;
+        }
 
         var top = 0;
 
@@ -1952,7 +2104,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         document.documentElement.style.setProperty('--hp-buybar-top', top + 'px');
     }
-
     function sync() {
         if (!bar) return;
 
@@ -1977,15 +2128,34 @@ document.addEventListener('DOMContentLoaded', function () {
         bar.querySelector('.hp-buybar__btn').textContent = buy ? buy.textContent.trim() : '';
 
         skin();
+
+        // активний товар уже в кошику — плашка ховається; прибрали — повертається
+        var visible = wanted && !inCart();
+        if (bar.classList.contains('is-visible') !== visible) {
+            bar.classList.toggle('is-visible', visible);
+            document.body.classList.toggle('has-buybar', visible);
+        }
     }
 
+    // товар активного слайда вже в кошику — плашка «купити» не потрібна
+    function inCart() {
+        var current = slide();
+        return !!(current && window.hydroInCart && window.hydroInCart(current.dataset.productId));
+    }
+
+    var wanted = false;
+
     function show(on) {
+        wanted = on;
         build();
         sync();
         place();
-        bar.classList.toggle('is-visible', on);
-        document.body.classList.toggle('has-buybar', on);
+        var visible = on && !inCart();
+        bar.classList.toggle('is-visible', visible);
+        document.body.classList.toggle('has-buybar', visible);
     }
+
+    window.addEventListener('hydro:cart', sync);
 
     if ('IntersectionObserver' in window) {
         new IntersectionObserver(function (entries) {

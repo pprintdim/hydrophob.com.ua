@@ -1,0 +1,41 @@
+<section class="callback" id="callback">
+    <div class="container">
+        <div class="callback__inner">
+            <div class="callback__content">
+                <h2 class="callback__title" data-i18n="callback.title">{{ title }}</h2>
+                <p class="callback__descr" data-i18n="callback.descr">{{ descr }}</p>
+            </div>
+            <form class="callback__form" id="callback-form" action="{{ lead_url }}" method="post" novalidate>
+                <input type="hidden" name="form" value="callback">
+                {# пастка для ботів: людина поле не бачить і не заповнює #}
+                <input class="callback__hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+                <div class="callback__field">
+                    <label class="callback__label" for="callback-name" data-i18n="callback.namePlaceholder">{{ text_name_placeholder }}</label>
+                    <input class="callback__input" id="callback-name" type="text" name="name" autocomplete="name" placeholder="{{ text_name_placeholder }}" data-i18n-placeholder="callback.namePlaceholder" required>
+                    <p class="callback__error" data-error-for="name" hidden></p>
+                </div>
+                <div class="callback__field">
+                    <label class="callback__label" for="callback-phone" data-i18n="callback.phonePlaceholder">{{ text_phone_placeholder }}</label>
+                    <div class="cart__phone callback__phone">
+                        <input class="callback__input" id="callback-phone" type="tel" name="tel" autocomplete="tel" placeholder="{{ text_phone_placeholder }}" data-i18n-placeholder="callback.phonePlaceholder" data-phone-input data-default-country="{{ default_phone_country }}" required>
+                        <input type="hidden" name="phone">
+                    </div>
+                    <p class="callback__error" data-error-for="phone" hidden></p>
+                </div>
+                <div class="callback__field callback__field--consent">
+                    <label class="callback__consent">
+                        <input type="checkbox" name="consent" value="1" required>
+                        <span data-i18n-html="callback.consentHtml">{{ consent_html|raw }}</span>
+                    </label>
+                    <p class="callback__error" data-error-for="consent" hidden></p>
+                </div>
+                <p class="callback__error callback__error--common" data-error-for="common" hidden></p>
+                <button class="callback__submit btn btn-disabled" type="submit" disabled data-i18n="callback.button">{{ button }}</button>
+            </form>
+            <div class="callback__success" role="status" aria-live="polite" hidden>
+                <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="23" stroke="#1D9CB2" stroke-width="2"/><path d="M14 24.5L21 31L34 18" stroke="#1D9CB2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <p data-i18n="callback.success">{{ text_success }}</p>
+            </div>
+        </div>
+    </div>
+</section>

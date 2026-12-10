@@ -1,0 +1,47 @@
+{% set hl = hydro_lang|default('UA') %}
+<section class="popupAbout popupQuick" role="dialog" aria-modal="true" aria-label="{% if hl == 'RU' %}Купить в 1 клик{% elseif hl == 'EN' %}Buy in 1 click{% else %}Купити в 1 клік{% endif %}">
+    <div class="container">
+        <div class="popupAbout__inner">
+            <button class="popupAbout__close popupQuick__close" type="button" aria-label="{% if hl == 'RU' %}Закрыть{% elseif hl == 'EN' %}Close{% else %}Закрити{% endif %}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                    <path d="M14 14L34 34M34 14L14 34" stroke="white" stroke-width="3" stroke-linecap="round"/>
+                </svg>
+            </button>
+            <div class="popupAbout__content">
+                <h3 class="popupAbout__title popupDelivery__title">{% if hl == 'RU' %}Купить в 1 клик{% elseif hl == 'EN' %}Buy in 1 click{% else %}Купити в 1 клік{% endif %}</h3>
+                <p class="popupQuick__product"><span class="popupQuick__product-title"></span> — <span class="popupQuick__product-price"></span> {% if hl == 'EN' %}UAH{% else %}грн.{% endif %}</p>
+                <form class="callback__form popupQuick__form" id="quick-order-form" action="{{ lead_url }}" method="post" novalidate>
+                    <input type="hidden" name="form" value="quick_order">
+                    <input type="hidden" name="product" value="">
+                    <input class="callback__hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+                    <div class="callback__field">
+                        <label class="callback__label" for="quick-name">{% if hl == 'RU' %}Ваше имя{% elseif hl == 'EN' %}Your name{% else %}Ваше імʼя{% endif %}</label>
+                        <input class="callback__input" id="quick-name" type="text" name="name" autocomplete="name" required>
+                        <p class="callback__error" data-error-for="name" hidden></p>
+                    </div>
+                    <div class="callback__field">
+                        <label class="callback__label" for="quick-phone">{% if hl == 'RU' %}Телефон{% elseif hl == 'EN' %}Phone{% else %}Телефон{% endif %}</label>
+                        <div class="cart__phone callback__phone">
+                            <input class="callback__input" id="quick-phone" type="tel" name="tel" autocomplete="tel" data-phone-input data-default-country="{{ default_phone_country|default('UA') }}" required>
+                            <input type="hidden" name="phone">
+                        </div>
+                        <p class="callback__error" data-error-for="phone" hidden></p>
+                    </div>
+                    <div class="callback__field callback__field--consent">
+                        <label class="callback__consent">
+                            <input type="checkbox" name="consent" value="1" required>
+                            <span>{% if hl == 'RU' %}Я даю согласие на обработку персональных данных согласно <a href="privacy" target="_blank" rel="noopener">политике конфиденциальности</a>{% elseif hl == 'EN' %}I consent to the processing of my personal data in accordance with the <a href="privacy" target="_blank" rel="noopener">privacy policy</a>{% else %}Я даю згоду на обробку персональних даних згідно з <a href="privacy" target="_blank" rel="noopener">політикою конфіденційності</a>{% endif %}</span>
+                        </label>
+                        <p class="callback__error" data-error-for="consent" hidden></p>
+                    </div>
+                    <p class="callback__error callback__error--common" data-error-for="common" hidden></p>
+                    <button class="callback__submit btn btn-disabled" type="submit" disabled>{% if hl == 'RU' %}Заказать{% elseif hl == 'EN' %}Order{% else %}Замовити{% endif %}</button>
+                </form>
+                <div class="popupQuick__success" role="status" aria-live="polite" hidden>
+                    <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="23" stroke="#1D9CB2" stroke-width="2"/><path d="M14 24.5L21 31L34 18" stroke="#1D9CB2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <p>{% if hl == 'RU' %}Спасибо! Мы перезвоним вам в ближайшее время, чтобы подтвердить заказ.{% elseif hl == 'EN' %}Thank you! We will call you shortly to confirm your order.{% else %}Дякуємо! Ми зателефонуємо вам найближчим часом, щоб підтвердити замовлення.{% endif %}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

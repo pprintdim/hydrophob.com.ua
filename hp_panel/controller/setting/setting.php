@@ -10,7 +10,24 @@ class ControllerSettingSetting extends Controller {
 		$this->load->model('setting/setting');
 
 		if (($this->request->server['REQUEST_METHOD'] == 'POST') && $this->validate()) {
-			$this->model_setting_setting->editSetting('config', $this->request->post);
+			// Стокова editSetting() видаляє ВСІ рядки `config` і пише лише те, що прийшло з форми,
+			// тож ключі без поля у формі (config_url/ssl, аналітика, соцмережі, статуси...) зникали.
+			// Переносимо всі збережені ключі, яких немає в POST. Чекбокси форми не переносимо:
+			// знятий чекбокс просто відсутній у POST і має лишитись порожнім.
+			$post = $this->request->post;
+
+			$form_checkboxes = array(
+				'config_location',
+				'config_mail_alert'
+			);
+
+			foreach ($this->model_setting_setting->getSetting('config') as $key => $value) {
+				if (!array_key_exists($key, $post) && !in_array($key, $form_checkboxes)) {
+					$post[$key] = $value;
+				}
+			}
+
+			$this->model_setting_setting->editSetting('config', $post);
 
 			if ($this->config->get('config_currency_auto')) {
 				$this->load->model('localisation/currency');
@@ -874,6 +891,14 @@ class ControllerSettingSetting extends Controller {
 			$data['config_maintenance'] = $this->request->post['config_maintenance'];
 		} else {
 			$data['config_maintenance'] = $this->config->get('config_maintenance');
+		}
+
+		// Гейт індексації: поки увімкнено, сторінки віддають meta robots
+		// noindex,nofollow (home/legal) і заголовок X-Robots-Tag (startup/startup).
+		if (isset($this->request->post['config_noindex'])) {
+			$data['config_noindex'] = $this->request->post['config_noindex'];
+		} else {
+			$data['config_noindex'] = $this->config->get('config_noindex');
 		}
 
 		if (isset($this->request->post['config_password'])) {

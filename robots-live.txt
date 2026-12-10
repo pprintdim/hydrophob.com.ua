@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+Disallow: /hp_panel/
+Disallow: /api/
+Disallow: /system/
+Disallow: /checkout
+Disallow: /success
+Disallow: /*?route=checkout/
+Disallow: /*?route=account/
+Disallow: /*?page=$
+Disallow: /*&page=$
+Disallow: /*?sort=
+Disallow: /*&sort=
+Disallow: /*?order=
+Disallow: /*&order=
+Disallow: /*?limit=
+Disallow: /*&limit=
+
+Sitemap: https://hydrophob.com.ua/sitemap.xml

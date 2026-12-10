@@ -23,7 +23,30 @@ $email = trim((string)($contact['email'] ?? ''));
 $dMethod = trim((string)($delivery['method'] ?? ''));
 $dCity = trim((string)($delivery['city'] ?? ''));
 $dBranch = trim((string)($delivery['branch'] ?? ''));
-$dType = ($delivery['type'] ?? 'branch') === 'courier' ? 'courier' : 'branch';
+$dType = in_array($delivery['type'] ?? 'branch', ['courier', 'pickup'], true) ? $delivery['type'] : 'branch';
+
+// «замовлення отримає інша людина»: її дані їдуть у доставку, платник лишається замовником
+$recipient = is_array($input['recipient'] ?? null) ? $input['recipient'] : [];
+$rName = trim((string)($recipient['name'] ?? ''));
+$rPhone = trim((string)($recipient['phone'] ?? ''));
+
+// Телефони — до міжнародного вигляду (+380…): маска intl-tel-input вже шле повний номер,
+// це запасна нормалізація для старих/ручних значень (0XXXXXXXXX, XXXXXXXXX, 380XXXXXXXXX).
+function hydro_normalize_phone(string $phone): string
+{
+    $digits = preg_replace('/\D+/', '', $phone);
+    if ($digits === '') {
+        return '';
+    }
+    if (strlen($digits) === 10 && $digits[0] === '0') {
+        $digits = '38' . $digits;
+    } elseif (strlen($digits) === 9) {
+        $digits = '380' . $digits;
+    }
+    return '+' . $digits;
+}
+$phone = hydro_normalize_phone($phone);
+$rPhone = hydro_normalize_phone($rPhone);
 
 if (!$items || !is_array($items)) {
     hydro_json(['ok' => false, 'error' => 'empty cart'], 422);
@@ -31,12 +54,22 @@ if (!$items || !is_array($items)) {
 if ($name === '' || $phone === '' || $dCity === '' || $dBranch === '') {
     hydro_json(['ok' => false, 'error' => 'missing fields'], 422);
 }
+// згода з політикою та офертою — обовʼязкова, форма без неї не відправляє
+$consent = $input['consent'] ?? null;
+if ($consent !== true && $consent !== 1 && $consent !== '1') {
+    hydro_json(['ok' => false, 'error' => 'consent required'], 422);
+}
+// пошта необовʼязкова (оформлення без реєстрації, як на autochemicals, 2026-12-08); якщо вписана — має бути коректною
+if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    hydro_json(['ok' => false, 'error' => 'bad email'], 422);
+}
 if (mb_strlen($name) > 200 || mb_strlen($phone) > 50 || mb_strlen($email) > 200
     || mb_strlen($dCity) > 300 || mb_strlen($dBranch) > 300) {
     hydro_json(['ok' => false, 'error' => 'field too long'], 422);
 }
 
-// Авторизація обовʼязкова: читаємо OC-сесію (движок db) за кукою OCSESSID
+// Вхід необовʼязковий (2026-12-08): залогіненого привʼязуємо до замовлення за OC-сесією
+// (движок db, кука OCSESSID), гість оформлює без входу й без реєстрації.
 $customerId = 0;
 $sessionId = preg_replace('/[^a-zA-Z0-9,\-]/', '', (string)($_COOKIE['OCSESSID'] ?? ''));
 if ($sessionId !== '') {
@@ -50,8 +83,24 @@ if ($sessionId !== '') {
         $customerId = (int)($sess['customer_id'] ?? 0);
     }
 }
+// Гостю — ліміт від накрутки: 10 замовлень / 10 хв з IP і 5 / год на номер телефону
 if (!$customerId) {
-    hydro_json(['ok' => false, 'error' => 'auth required'], 401);
+    $rlDir = hydro_storage_dir('ratelimit');
+    $rlNow = time();
+    $rlKeys = [
+        'ip_' . sha1((string)($_SERVER['REMOTE_ADDR'] ?? '')) => [10, 600],
+        'ph_' . sha1(preg_replace('/\D+/', '', $phone)) => [5, 3600],
+    ];
+    foreach ($rlKeys as $rlKey => [$rlMax, $rlWindow]) {
+        $rlFile = $rlDir . '/' . $rlKey . '.json';
+        $rlHits = is_file($rlFile) ? (json_decode((string)file_get_contents($rlFile), true) ?: []) : [];
+        $rlHits = array_values(array_filter($rlHits, function ($t) use ($rlNow, $rlWindow) { return (int)$t > $rlNow - $rlWindow; }));
+        if (count($rlHits) >= $rlMax) {
+            hydro_json(['ok' => false, 'error' => 'too many orders'], 429);
+        }
+        $rlHits[] = $rlNow;
+        file_put_contents($rlFile, json_encode($rlHits), LOCK_EX);
+    }
 }
 
 // Спосіб оплати — тільки з увімкнених у налаштуваннях
@@ -100,14 +149,19 @@ if (!$orderProducts) {
 }
 
 $orderRef = date('ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
-$methodLabels = ['np' => 'Нова пошта', 'ukrposhta' => 'Укрпошта', 'meest' => 'Meest'];
-$shippingTitle = ($methodLabels[$dMethod] ?? $dMethod)
-    . ($dType === 'courier' ? " (кур'єр)" : ' (відділення)');
+$methodLabels = ['np' => 'Нова пошта', 'ukrposhta' => 'Укрпошта', 'meest' => 'Meest', 'pickup' => 'Самовивіз'];
+// самовивіз — окремий спосіб, перевізника в ньому нема
+$shippingTitle = $dType === 'pickup'
+    ? 'Самовивіз'
+    : ($methodLabels[$dMethod] ?? $dMethod) . ($dType === 'courier' ? " (кур'єр)" : ' (відділення)');
 
 // ===== oc_order: запис для вкладки "Замовлення" в адмінці =====
 // wayforpay стартує зі статусу "Очікування" (1) до колбека; решта — з робочого статусу з налаштувань
+// Картою: до підтвердження оплати замовлення лишається незавершеним
+// (order_status_id = 0) і не потрапляє в список замовлень — статус ставить
+// колбек WayForPay. Решта способів отримує робочий статус одразу.
 $statusId = ($payment === 'wayforpay')
-    ? 1
+    ? 0
     : (int)(hydro_setting('payment_' . $payment . '_order_status_id') ?: 1);
 
 $firstname = $name;
@@ -115,8 +169,22 @@ $lastname = '';
 if (strpos($name, ' ') !== false) {
     [$firstname, $lastname] = explode(' ', $name, 2);
 }
-$comment = "Доставка: {$shippingTitle}\nМісто: {$dCity}\n"
-    . ($dType === 'courier' ? "Адреса: {$dBranch}" : "Відділення: {$dBranch}");
+
+// у поля доставки пишемо отримувача, якщо він вказаний
+$shipFirst = $firstname;
+$shipLast = $lastname;
+
+if ($rName !== '') {
+    $shipFirst = $rName;
+    $shipLast = '';
+
+    if (strpos($rName, ' ') !== false) {
+        [$shipFirst, $shipLast] = explode(' ', $rName, 2);
+    }
+}
+$comment = ($rName !== '' ? "Отримувач: {$rName}" . ($rPhone !== '' ? ", тел. {$rPhone}" : '') . "\n" : '')
+    . "Доставка: {$shippingTitle}\nМісто: {$dCity}\n"
+    . ($dType === 'pickup' ? "Забирає самостійно: {$dBranch}" : ($dType === 'courier' ? "Адреса: {$dBranch}" : "Відділення: {$dBranch}"));
 
 $stmt = $db->prepare("INSERT INTO " . DB_PREFIX . "order SET
     invoice_prefix = 'INV', store_id = 0, store_name = 'Hydrophob',
@@ -140,10 +208,12 @@ $stmt = $db->prepare("INSERT INTO " . DB_PREFIX . "order SET
 $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
 $ua = mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255);
 $dShipCode = 'hydro.' . $dMethod;
+// гість без пошти: у замовлення прочерк «-» (як на інших сайтах групи), лист покупцю не шлеться
+$emailDb = $email !== '' ? $email : '-';
 $stmt->bind_param('sssssssssssssssssdiss',
-    $firstname, $lastname, $email, $phone,
+    $firstname, $lastname, $emailDb, $phone,
     $firstname, $lastname, $dBranch, $dCity, $paymentTitle, $payment,
-    $firstname, $lastname, $dBranch, $dCity, $shippingTitle, $dShipCode,
+    $shipFirst, $shipLast, $dBranch, $dCity, $shippingTitle, $dShipCode,
     $comment, $total, $statusId, $ip, $ua);
 $stmt->execute();
 $ocOrderId = (int)$db->insert_id;
@@ -157,8 +227,10 @@ foreach ($orderProducts as $op) {
 $db->query("INSERT INTO " . DB_PREFIX . "order_total (order_id, code, title, value, sort_order) VALUES
     ($ocOrderId, 'sub_total', 'Разом', $total, 1),
     ($ocOrderId, 'total', 'До сплати', $total, 9)");
-$db->query("INSERT INTO " . DB_PREFIX . "order_history (order_id, order_status_id, notify, comment, date_added)
-    VALUES ($ocOrderId, $statusId, 0, 'Замовлення з лендінгу (№ {$orderRef})', NOW())");
+if ($statusId > 0) {
+    $db->query("INSERT INTO " . DB_PREFIX . "order_history (order_id, order_status_id, notify, comment, date_added)
+        VALUES ($ocOrderId, $statusId, 0, 'Замовлення з лендінгу (№ {$orderRef})', NOW())");
+}
 
 // ===== одноразовий токен сторінки успіху =====
 $token = bin2hex(random_bytes(24));
@@ -178,36 +250,17 @@ file_put_contents($orderFile, json_encode([
     'lines' => $lines,
 ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
 
-// ===== реєстрація покупця за email замовлення, якщо такого ще нема =====
-if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    $stmt = $db->prepare("SELECT customer_id FROM " . DB_PREFIX . "customer WHERE LOWER(email) = LOWER(?)");
-    $stmt->bind_param('s', $email);
-    $stmt->execute();
-    if (!$stmt->get_result()->fetch_assoc()) {
-        $nameParts = preg_split('/\s+/', $name, 2);
-        $firstname = $nameParts[0] ?? $name;
-        $lastname = $nameParts[1] ?? '';
-        // схема пароля OC3: sha1(salt + sha1(salt + sha1(pass))), пароль випадковий (вхід по OTP)
-        $salt = substr(bin2hex(random_bytes(8)), 0, 9);
-        $passHash = sha1($salt . sha1($salt . sha1(bin2hex(random_bytes(10)))));
-        $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
-        $stmt = $db->prepare("INSERT INTO " . DB_PREFIX . "customer
-            SET customer_group_id = 1, store_id = 0, language_id = 2, firstname = ?, lastname = ?,
-                email = ?, telephone = ?, fax = '', custom_field = '', salt = ?, password = ?,
-                newsletter = 0, ip = ?, status = 1, safe = 0, token = '', code = '', date_added = NOW()");
-        $stmt->bind_param('sssssss', $firstname, $lastname, $email, $phone, $salt, $passHash, $ip);
-        $stmt->execute();
-    }
-}
+// ===== акаунт за email замовлення не створюємо (2026-12-08): реєстрація необовʼязкова, як на autochemicals =====
 
 // ===== лист (Brevo; помилка пошти не блокує замовлення) =====
 $body = "Нове замовлення №{$orderRef} (адмінка: #{$ocOrderId}) з hydrophob.net.ua\n\n"
     . "Товари:\n" . implode("\n", $lines) . "\n\n"
     . "Разом: {$total} грн\n\n"
     . "Покупець: {$name}\nТелефон: {$phone}\n"
+    . ($rName !== '' ? "Отримувач: {$rName}" . ($rPhone !== '' ? ", тел. {$rPhone}" : '') . "\n" : '')
     . ($email !== '' ? "Email: {$email}\n" : '')
     . "\nДоставка: {$shippingTitle}\nМісто: {$dCity}\n"
-    . ($dType === 'courier' ? "Адреса (кур'єр): {$dBranch}\n" : "Відділення: {$dBranch}\n")
+    . ($dType === 'pickup' ? "Самовивіз зі складу: {$dBranch}\n" : ($dType === 'courier' ? "Адреса (кур'єр): {$dBranch}\n" : "Відділення: {$dBranch}\n"))
     . "\nОплата: {$paymentTitle}\n"
     . "\nЧас: " . date('d.m.Y H:i:s');
 
@@ -224,7 +277,7 @@ $clientBody = "Вітаємо, {$name}!\n\n"
     . "Товари:\n" . implode("\n", $lines) . "\n\n"
     . "Разом: {$total} грн\n\n"
     . "Доставка: {$shippingTitle}\nМісто: {$dCity}\n"
-    . ($dType === 'courier' ? "Адреса (кур'єр): {$dBranch}\n" : "Відділення: {$dBranch}\n")
+    . ($dType === 'pickup' ? "Самовивіз зі складу: {$dBranch}\n" : ($dType === 'courier' ? "Адреса (кур'єр): {$dBranch}\n" : "Відділення: {$dBranch}\n"))
     . "Оплата: {$paymentTitle}\n\n"
     . "Ми зв'яжемося з вами найближчим часом для підтвердження.\n\n"
     . "Дякуємо, що обрали Hydrophob!\nhttps://hydrophob.net.ua";

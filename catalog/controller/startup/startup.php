@@ -70,6 +70,11 @@ class ControllerStartupStartup extends Controller {
 		$hlMap = array('en' => 'en-gb', 'ru' => 'ru-ru', 'uk' => 'uk-ua');
 		if (isset($this->request->get['hl']) && isset($hlMap[$this->request->get['hl']])) {
 			$code = $hlMap[$this->request->get['hl']];
+
+			// мову вимкнули в адмінці — /ru або /en не мають жити дублем uk-версії
+			if (!array_key_exists($code, $languages) && $this->request->server['REQUEST_METHOD'] === 'GET') {
+				$this->response->redirect($this->config->get('config_url'), 301);
+			}
 		} elseif (($this->request->get['route'] ?? '') === 'common/home' || !isset($this->request->get['route'])) {
 			// корінь без hl — завжди укр (не липнемо до сесії, інакше /en «фарбує» і головну)
 			$code = 'uk-ua';
@@ -220,5 +225,10 @@ class ControllerStartupStartup extends Controller {
 		
 		// Encryption
 		$this->registry->set('encryption', new Encryption($this->config->get('config_encryption')));
+
+		// Гейт індексації (Налаштування → Сервер → «Закрити сайт від індексації»)
+		if ($this->config->get('config_noindex')) {
+			$this->response->addHeader('X-Robots-Tag: noindex, nofollow');
+		}
 	}
 }

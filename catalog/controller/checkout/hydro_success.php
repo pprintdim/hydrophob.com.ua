@@ -32,13 +32,17 @@ class ControllerCheckoutHydroSuccess extends Controller {
 		$data['order_id'] = $order['order_id'] ?? '';
 		$data['total'] = (string)($order['total'] ?? '');
 		$data['home'] = $this->url->link('common/home');
+		// контейнер GTM — коли задано, GA4/Ads вантажаться з нього
+		$gtm = trim((string)$this->config->get('config_analytics_gtm'));
 		$data['analytics'] = array(
+			'gtm'      => $gtm,
 			'mode'     => $anMode,
 			'ga4'      => trim($env['GA4_ID'] ?? ''),
-			'ads'      => trim($env['GOOGLE_ADS_ID'] ?? ''),
-			'adsLabel' => trim($env['GOOGLE_ADS_PURCHASE_LABEL'] ?? ''),
+			// тег Ads і мітка — з налаштувань (як на головній); .env лишається запасним джерелом
+			'ads'      => trim((string)$this->config->get('config_analytics_ads')) ?: trim($env['GOOGLE_ADS_ID'] ?? ''),
+			'adsLabel' => trim((string)$this->config->get('config_analytics_ads_label')) ?: trim($env['GOOGLE_ADS_PURCHASE_LABEL'] ?? ''),
 		);
-		$data['asset_version'] = (string)@filemtime($root . 'catalog/view/theme/default/stylesheet/hydrophob.css') ?: '1';
+		$data['asset_version'] = (string)max(1, (int)@filemtime(DIR_APPLICATION . '../catalog/view/theme/default/stylesheet/hydrophob.css'), (int)@filemtime(DIR_APPLICATION . '../catalog/view/theme/default/javascript/hydrophob.js'), (int)@filemtime(DIR_APPLICATION . '../catalog/view/theme/default/javascript/hydrophob-checkout.js'));
 
 		$this->document->setTitle('Замовлення прийнято — Hydrophob');
 
