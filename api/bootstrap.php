@@ -2,7 +2,9 @@
 // Спільний бутстрап API: .env, JSON-відповіді, сховище.
 
 define('HYDRO_ROOT', dirname(__DIR__));
-define('HYDRO_STORAGE', __DIR__ . '/storage');
+// Сховище (замовлення, кеш, ліміти) — поза веб-коренем: /home/<site-user>/api-storage.
+// Якщо такої теки нема (локалка) — стара тека api/storage.
+define('HYDRO_STORAGE', is_dir(dirname(HYDRO_ROOT, 2) . '/api-storage') ? dirname(HYDRO_ROOT, 2) . '/api-storage' : __DIR__ . '/storage');
 
 function hydro_env(string $key, string $default = ''): string
 {

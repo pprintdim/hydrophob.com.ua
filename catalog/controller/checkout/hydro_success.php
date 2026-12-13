@@ -14,7 +14,9 @@ class ControllerCheckoutHydroSuccess extends Controller {
 		}
 
 		$root = DIR_APPLICATION . '../';
-		$file = $root . 'api/storage/orders/' . $token . '.json';
+		// те саме сховище, що в api/bootstrap.php (поза веб-коренем, якщо тека є)
+		$outside = dirname(realpath($root), 2) . '/api-storage';
+		$file = (is_dir($outside) ? $outside . '/' : $root . 'api/storage/') . 'orders/' . $token . '.json';
 		$order = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
 
 		if (!$order || !empty($order['used'])) {
