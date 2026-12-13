@@ -25,7 +25,8 @@
         <h3 class="panel-title"><i class="fa fa-pencil"></i> {{ text_edit }}</h3>
       </div>
       <div class="panel-body">
-        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-module" class="form-horizontal">
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-module" class="form-horizontal" data-hydro-tabs>
+          <div class="hydro-tab" data-tab-title="{{ tab_general|default('Основні') }}" data-tab-icon="fa-sliders">
 
           <ul class="nav nav-tabs hydro-tabs hydro-global-langs">
             {% for language in languages %}
@@ -38,7 +39,7 @@
             <div class="hydro-card__title">{{ attribute(_context, 'entry_' ~ field) }}</div>
             {% for language in languages %}
             <div class="lang-field lang-field-{{ language.language_id }}"{% if not loop.first %} style="display:none;"{% endif %}>
-              <input type="text" name="module_hydrophob_about_{{ field }}[{{ language.language_id }}]" value="{{ attribute(_context, field)[language.language_id] is defined ? attribute(_context, field)[language.language_id] : '' }}" class="form-control" />
+              <input type="text" name="module_hydrophob_about_{{ field }}[{{ language.language_id }}]" value="{{ attribute(_context, field)[language.language_id] is defined ? attribute(_context, field)[language.language_id] : '' }}" class="form-control" placeholder="{{ attribute(_context, 'entry_' ~ field) }}" />
             </div>
             {% endfor %}
           </div>
@@ -48,10 +49,13 @@
             <div class="hydro-card__title">{{ entry_descr }}</div>
             {% for language in languages %}
             <div class="lang-field lang-field-{{ language.language_id }}"{% if not loop.first %} style="display:none;"{% endif %}>
-              <textarea name="module_hydrophob_about_descr[{{ language.language_id }}]" rows="5" class="form-control">{{ descr[language.language_id] is defined ? descr[language.language_id] : '' }}</textarea>
+              <textarea name="module_hydrophob_about_descr[{{ language.language_id }}]" rows="5" class="form-control" placeholder="{{ entry_descr }}">{{ descr[language.language_id] is defined ? descr[language.language_id] : '' }}</textarea>
             </div>
             {% endfor %}
           </div>
+          </div>
+
+          <div class="hydro-tab" data-tab-title="{{ tab_display|default('Показ') }}" data-tab-icon="fa-eye">
 
           <div class="form-group">
             <label class="col-sm-2 control-label" for="input-status">{{ entry_status }}</label>
@@ -62,8 +66,8 @@
               </select>
             </div>
           </div>
-
-        </form>
+          </div>
+</form>
       </div>
     </div>
   </div>
@@ -72,11 +76,6 @@
 <style>
 .hydro-card { background: linear-gradient(180deg, #fff 0%, #f8fbff 100%); border: 1px solid #dfe6f1; border-radius: 10px; margin-bottom: 14px; padding: 14px; }
 .hydro-card__title { color: #36506b; font-size: 12px; font-weight: 700; letter-spacing: .04em; margin-bottom: 9px; text-transform: uppercase; }
-.hydro-tabs { border-bottom: 0; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.hydro-tabs > li { float: none; margin: 0; }
-.hydro-tabs > li > a { background: #f7fafc; border: 1px solid #d9e4ef; border-radius: 999px; color: #4b627b; padding: 6px 10px; }
-.hydro-tabs > li.active > a, .hydro-tabs > li.active > a:hover, .hydro-tabs > li.active > a:focus { background: #e9f4ff; border-color: #acd1f1; color: #1f5d95; }
-.hydro-tab-content .form-control { border-color: #d7e3ef; border-radius: 10px; box-shadow: none; }
 .hydro-global-langs { margin-bottom: 16px; }
 </style>
 

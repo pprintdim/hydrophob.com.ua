@@ -2,7 +2,18 @@
 class ControllerEventTheme extends Controller {
 	public function index(&$route, &$args, &$code) {
 
-		if (!$this->config->get('theme_' . $this->config->get('config_theme') . '_status')) {
+		$theme = (string)$this->config->get('config_theme');
+
+		// Тема магазину — власна тека теми (`hydrophob`), а не встановлене
+		// розширення, тому рядка `theme_<назва>_status` у налаштуваннях немає
+		// і стокова перевірка завалювала б увесь каталог. Вважаємо тему
+		// призначеною, якщо ввімкнене її розширення АБО на диску є тека з
+		// шаблонами. Лишаємо стоковий текст помилки тільки на справді
+		// порожній випадок.
+		$assigned = (bool)$this->config->get('theme_' . $theme . '_status')
+			|| ($theme !== '' && is_dir(DIR_TEMPLATE . $theme));
+
+		if (!$assigned) {
 			exit('Error: A theme has not been assigned to this store!');
 		}
 

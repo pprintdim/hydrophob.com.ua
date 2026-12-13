@@ -25,18 +25,30 @@ class ControllerExtensionModuleHydrophobImagesBlock extends Controller {
 				}
 				$alt = $this->localizedFromArray($row['alt'] ?? array(), $lang_id, $legacyItems[$i]['alt'] ?? '');
 				$video = !empty($row['video']) ? $this->videoPath($row['video']) : '';
-				// постер відео — завжди кадр самого відео (детермінований, як у адмінці)
+				// постер відео — завжди кадр самого відео, секунда задається в плитці
 				if ($video) {
-					$poster = $this->videoPoster($video);
+					$this->load->model('tool/poster');
+
+					$poster = $this->model_tool_poster->thumb($video, isset($row['second']) ? $row['second'] : 1, 960);
+
+					if ($poster === '') {
+						$poster = $this->videoPoster($video);
+					}
+
 					if ($poster) {
 						$tile = $poster;
 					}
 				}
-				$items[] = array('tile' => $tile, 'alt' => $alt, 'video' => $video);
+				$title = $this->localizedFromArray($row['title'] ?? array(), $lang_id, '');
+				$description = $this->localizedFromArray($row['description'] ?? array(), $lang_id, '');
+				$size = $this->imageSize($tile);
+				$size = @getimagesize(DIR_APPLICATION . '../' . ltrim($tile, '/'));
+				$items[] = array('tile' => $tile, 'alt' => $alt, 'title' => $title, 'description' => $description, 'video' => $video, 'width' => $size[0], 'height' => $size[1], 'width' => $size ? $size[0] : 0, 'height' => $size ? $size[1] : 0);
 			}
 		} else {
 			foreach ($legacyItems as $legacy) {
-				$items[] = array('tile' => $legacy['tile'] ?? '', 'alt' => $legacy['alt'] ?? '');
+				$size = $this->imageSize($legacy['tile'] ?? '');
+				$items[] = array('tile' => $legacy['tile'] ?? '', 'alt' => $legacy['alt'] ?? '', 'video' => '', 'title' => '', 'width' => $size[0], 'height' => $size[1]);
 			}
 		}
 
@@ -44,8 +56,24 @@ class ControllerExtensionModuleHydrophobImagesBlock extends Controller {
 
 		$logoSetting = $this->config->get($this->code . '_logo');
 		$data['logo'] = $logoSetting ? 'image/' . $logoSetting : ($images['imagesBlock']['logo'] ?? 'image/hydrophob/imagesBlock/logo.webp');
+		$logoSize = $this->imageSize($data['logo']);
+		$data['logo_width'] = $logoSize[0];
+		$data['logo_height'] = $logoSize[1];
 
 		return $this->load->view('extension/module/hydrophob_images_block', $data);
+	}
+
+	/** [width, height] для шляху виду image/... (постер, плитка, лого) — атрибути width/height проти CLS. */
+	private function imageSize($path) {
+		if (!$path || strpos($path, 'image/') !== 0) {
+			return array(0, 0);
+		}
+		$file = DIR_IMAGE . substr($path, 6);
+		if (!is_file($file)) {
+			return array(0, 0);
+		}
+		$info = @getimagesize($file);
+		return ($info && !empty($info[0]) && !empty($info[1])) ? array((int)$info[0], (int)$info[1]) : array(0, 0);
 	}
 
 	/** Мультимовний масив за language_id, фолбек — один рядок (як у старому data/images.json). */

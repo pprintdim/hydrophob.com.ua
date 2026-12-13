@@ -2,7 +2,7 @@
     <p class="product__name">{{ name }}</p>
     <div class="container">
         <div class="product__inner">
-            <button class="product__slider-prev">
+            <button class="product__slider-prev" type="button" aria-label="{% if hydro_lang|default('UA') == 'RU' %}Предыдущий товар{% elseif hydro_lang|default('UA') == 'EN' %}Previous product{% else %}Попередній товар{% endif %}">
                 <svg xmlns="http://www.w3.org/2000/svg" width="104" height="104" viewBox="0 0 104 104" fill="none">
                     <circle opacity="0.6" cx="52" cy="52" r="51.5" transform="matrix(-1 0 0 1 104 0)" stroke="white"/>
                     <circle opacity="0.04" cx="52" cy="52" r="52" transform="matrix(-1 0 0 1 104 0)" fill="white"/>
@@ -25,12 +25,13 @@
                                 <a class="product__slide-more product-more-open" href="#" data-product-id="{{ product.id }}" data-i18n="product.more">Детальніше</a>
                                 <button class="product__slide-buy cart-open btn" data-product-id="{{ product.id }}" data-i18n="product.buy">Купити</button>
                             </div>
+                            <button class="product__slide-quick quick-order-open" type="button" data-product-id="{{ product.id }}" data-product-title="{{ product.title }}" data-product-price="{{ product.price }}">{{ text_quick_order }}</button>
                         </div>
                     </div>
 {% endfor %}
                 </div>
             </div>
-            <button class="product__slider-next">
+            <button class="product__slider-next" type="button" aria-label="{% if hydro_lang|default('UA') == 'RU' %}Следующий товар{% elseif hydro_lang|default('UA') == 'EN' %}Next product{% else %}Наступний товар{% endif %}">
                 <svg xmlns="http://www.w3.org/2000/svg" width="104" height="104" viewBox="0 0 104 104" fill="none">
                     <circle opacity="0.6" cx="52" cy="52" r="51.5" stroke="white"/>
                     <circle opacity="0.04" cx="52" cy="52" r="52" fill="white"/>

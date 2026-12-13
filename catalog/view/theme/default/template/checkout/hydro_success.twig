@@ -8,7 +8,7 @@
     <meta name="robots" content="noindex,nofollow">
     <meta property="og:type" content="website">
     <meta property="og:title" content="Замовлення прийнято — Hydrophob">
-    <meta property="og:image" content="https://hydrophob.net.ua/img/og-image.jpg">
+    <meta property="og:image" content="https://hydrophob.com.ua/img/og-image.jpg">
     <title>Замовлення прийнято — Hydrophob</title>
     <link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
@@ -17,6 +17,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+    {{ analytics_head }}
     <link rel="stylesheet" href="catalog/view/theme/default/stylesheet/hydrophob.css?v={{ asset_version }}">
     <style>
         .successPage{
@@ -72,33 +73,26 @@
         <p class="successPage__descr">Менеджер зв'яжеться з вами найближчим часом для підтвердження. Збережіть номер замовлення — сторінка доступна лише один раз.</p>
         <a class="btn" href="{{ home }}">На головну</a>
     </main>
-{% if analytics.mode == 'production' and (analytics.ga4 is not empty or analytics.ads is not empty) %}
-{% set firstId = analytics.ga4 is not empty ? analytics.ga4 : analytics.ads %}
+{% if analytics.ga4 is not empty %}
     <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){ dataLayer.push(arguments); }
-        gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
-        if (localStorage.getItem('hydro_cookie_consent') === 'granted') {
-            gtag('consent', 'update', { analytics_storage: 'granted', ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted' });
-        }
-    </script>
-    <script async src="https://www.googletagmanager.com/gtag/js?id={{ firstId }}"></script>
-    <script>
-        gtag('js', new Date());
-{% if analytics.ga4 is not empty %}        gtag('config', '{{ analytics.ga4 }}', { anonymize_ip: true });
-{% endif %}
-{% if analytics.ads is not empty %}        gtag('config', '{{ analytics.ads }}');
-{% endif %}
-        if (localStorage.getItem('hydro_cookie_consent') === 'granted') {
-{% if analytics.ga4 is not empty %}            gtag('event', 'purchase', { transaction_id: '{{ order_id }}', value: {{ total }}, currency: 'UAH' });
-{% endif %}
-{% if analytics.ads is not empty and analytics.adsLabel is not empty %}            gtag('event', 'conversion', { send_to: '{{ analytics.ads }}/{{ analytics.adsLabel }}', value: {{ total }}, currency: 'UAH', transaction_id: '{{ order_id }}' });
+    (function () {
+        var p = {{ purchase_json|raw }};
+        var key = 'hydro_purchase_' + p.transaction_id;
+        try { if (localStorage.getItem(key)) return; } catch (e) {}
+{% if send_purchase %}
+        if (typeof gtag === 'function') {
+            gtag('event', 'purchase', p);
+{% if analytics.ads is not empty and analytics.adsLabel is not empty %}
+            gtag('event', 'conversion', { send_to: '{{ analytics.ads }}/{{ analytics.adsLabel }}', value: p.value, currency: 'UAH', transaction_id: p.transaction_id });
 {% endif %}
         }
+        try { localStorage.setItem(key, '1'); } catch (e) {}
+{% endif %}
+    })();
     </script>
 {% else %}
     <script>
-        console.log('%c[GA4 TEST]', 'color:#1D9CB2;font-weight:bold', 'purchase', { transaction_id: '{{ order_id }}', value: {{ total }}, currency: 'UAH' });
+        console.log('%c[GA4 TEST]', 'color:#1D9CB2;font-weight:bold', 'purchase', {{ purchase_json|raw }});
     </script>
 {% endif %}
 </body>

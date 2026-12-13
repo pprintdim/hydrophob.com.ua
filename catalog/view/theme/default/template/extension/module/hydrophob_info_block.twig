@@ -1,14 +1,14 @@
 <section class="infoBlock" id="lineup">
     <div class="container">
         <div class="infoBlock__inner">
-            <div class="infoBlock__select">
+            <div class="infoBlock__select" role="tablist">
 {% for tab in info_tabs %}
-                <button class="infoBlock__select-btn{{ loop.first ? ' active' : '' }}" data-infoBlock-btn="{{ tab.key }}" data-p-id="{{ tab.id }}" data-p-part="tabTitle">{{ tab.tabTitle }}</button>
+                <button class="infoBlock__select-btn{{ loop.first ? ' active' : '' }}" type="button" role="tab" id="infoBlock-tab-{{ loop.index }}" aria-selected="{{ loop.first ? 'true' : 'false' }}" aria-controls="infoBlock-panel-{{ loop.index }}" data-infoBlock-btn="{{ tab.key }}" data-p-id="{{ tab.id }}" data-p-part="tabTitle">{{ tab.tabTitle }}</button>
 {% endfor %}
             </div>
             <div class="infoBlock__result">
 {% for tab in info_tabs %}
-                <div class="infoBlock__result-content{{ loop.first ? ' active' : '' }}" data-infoBlock-result="{{ tab.key }}">
+                <div class="infoBlock__result-content{{ loop.first ? ' active' : '' }}" role="tabpanel" id="infoBlock-panel-{{ loop.index }}" aria-labelledby="infoBlock-tab-{{ loop.index }}" data-infoBlock-result="{{ tab.key }}">
                     <div class="infoBlock__left">
                         <div class="infoBlock__video">
                             <img class="infoBlock__video-image" src="{{ tab.media.poster }}" alt="{{ tab.media.alt }}" loading="lazy" decoding="async">

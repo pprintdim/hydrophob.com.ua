@@ -27,6 +27,13 @@
 <link href="{{ link.href }}" rel="{{ link.rel }}" />
 {% endfor %}
 <script src="view/javascript/common.js" type="text/javascript"></script>
+<!-- Спільний вигляд бекенду групи: повторювачі (згортання + drag&drop) і таби форм -->
+<link type="text/css" href="view/stylesheet/hydro-repeater.css" rel="stylesheet" media="screen" />
+<script src="view/javascript/hydro-repeater.js" type="text/javascript"></script>
+<script src="view/javascript/hydro-tabs.js" type="text/javascript"></script>
+<script src="view/javascript/hydro-langs.js" type="text/javascript"></script>
+<script src="view/javascript/hydro-media.js" type="text/javascript"></script>
+<script src="view/javascript/hydro-tile-seo.js" type="text/javascript"></script>
 {% for script in scripts %}
 <script type="text/javascript" src="{{ script }}"></script>
 {% endfor %}

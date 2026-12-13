@@ -15,6 +15,10 @@
     <meta property="og:description" content="{{ meta_description }}">
     <meta property="og:url" content="{{ canonical }}">
     <meta property="og:image" content="{{ og_image }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ meta_title }}">
+    <meta name="twitter:description" content="{{ meta_description }}">
+    <meta name="twitter:image" content="{{ og_image }}">
     <link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
     <link rel="icon" href="/favicon-48.png" type="image/png" sizes="48x48">
@@ -23,6 +27,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+    {{ analytics_head }}
+    <script type="application/ld+json">{{ breadcrumb_json|raw }}</script>
     <link rel="stylesheet" href="catalog/view/theme/default/stylesheet/hydrophob.css?v={{ asset_version }}">
 </head>
 <body class="body">

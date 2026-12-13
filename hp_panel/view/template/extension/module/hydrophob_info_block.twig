@@ -23,27 +23,28 @@
 
     <div class="alert alert-info"><i class="fa fa-info-circle"></i> {{ text_help }}</div>
 
-    <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-module">
-      <div class="hydro-repeater">
-        <div class="hydro-repeater__head">
+    <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-module" data-hydro-tabs>
+          <div class="hydro-tab" data-tab-title="{{ tab_items|default('Товари') }}" data-tab-icon="fa-list">
+      <div class="hydro-rep">
+        <div class="hydro-rep__title">
           <h4>{{ entry_rows }}</h4>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-add-row"><i class="fa fa-plus-circle"></i> {{ entry_add_row }}</button>
+          
         </div>
-        <div id="rows-list">
+        <div id="rows-list" data-repeater data-prefix="module_hydrophob_info_block_rows">
           {% for row in rows %}
-          <div class="hydro-row hydro-row--collapsed" id="row-{{ row.index }}">
-            <div class="hydro-row__head hydro-row__toggle">
-              <i class="fa fa-chevron-right hydro-row__chevron"></i>
-              <strong>{{ entry_row }} #{{ loop.index }}</strong>
-              <span class="hydro-row__preview">{{ row.product_name|default('') }}</span>
-              <button type="button" class="btn btn-danger btn-sm btn-remove-row"><i class="fa fa-minus-circle"></i></button>
-            </div>
-            <div class="hydro-row__body">
+          <div class="hydro-rep__row" data-repeater-row>
+                  <div class="hydro-rep__head" data-repeater-toggle>
+                    <span class="hydro-rep__grip" data-repeater-grip title="{{ text_drag|default('Перетягніть, щоб змінити порядок') }}"><i class="fa fa-bars"></i></span>
+                    <i class="fa fa-chevron-down hydro-rep__chev"></i>
+                    <span class="hydro-rep__preview" data-repeater-preview>{{ loop.index }}</span>
+                    <button type="button" class="btn btn-danger btn-xs" data-repeater-remove title="{{ button_remove|default('Видалити') }}"><i class="fa fa-minus-circle"></i></button>
+                  </div>
+                  <div class="hydro-rep__body">
             <div class="row">
               <div class="col-sm-4">
                 <div class="form-group">
                   <label>{{ entry_product }}</label>
-                  <select name="module_hydrophob_info_block_rows[{{ row.index }}][product_id]" class="form-control input-product">
+                  <select name="module_hydrophob_info_block_rows[{{ row.index }}][product_id]" class="form-control input-product" data-preview>
                     <option value="">{{ text_select }}</option>
                     {% for product in products %}
                     <option value="{{ product.product_id }}"{% if product.product_id == row.product_id %} selected="selected"{% endif %}>{{ product.name }}</option>
@@ -65,11 +66,55 @@
                 </span>
               </div>
             </div>
-            </div>
-          </div>
+            
+                  </div>
+                </div>
           {% endfor %}
         </div>
+<button type="button" class="btn btn-primary hydro-rep__add" data-repeater-add><i class="fa fa-plus-circle"></i> {{ button_add|default(entry_add|default('Додати')) }}</button>
+<template data-repeater-template>
+<div class="hydro-rep__row is-open" data-repeater-row>
+                  <div class="hydro-rep__head" data-repeater-toggle>
+                    <span class="hydro-rep__grip" data-repeater-grip title="{{ text_drag|default('Перетягніть, щоб змінити порядок') }}"><i class="fa fa-bars"></i></span>
+                    <i class="fa fa-chevron-down hydro-rep__chev"></i>
+                    <span class="hydro-rep__preview" data-repeater-preview></span>
+                    <button type="button" class="btn btn-danger btn-xs" data-repeater-remove title="{{ button_remove|default('Видалити') }}"><i class="fa fa-minus-circle"></i></button>
+                  </div>
+                  <div class="hydro-rep__body">
+            <div class="row">
+              <div class="col-sm-4">
+                <div class="form-group">
+                  <label>{{ entry_product }}</label>
+                  <select name="module_hydrophob_info_block_rows[__index__][product_id]" class="form-control input-product" data-preview>
+                    <option value="">{{ text_select }}</option>
+                    {% for product in products %}
+                    <option value="{{ product.product_id }}">{{ product.name }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+              
+            </div>
+            <div class="row">
+              <div class="col-sm-3">
+                <label>{{ entry_poster }}</label><br/>
+                <span class="media-tile">
+                  <a href="" id="thumb-row-__index__-poster" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" /></a>
+                  <input type="hidden" name="module_hydrophob_info_block_rows[__index__][poster]" value="" id="input-row-__index__-poster" />
+                  <a href="" data-toggle="video" data-video-input="input-row-__index__-video" class="media-tile__play media-tile__play--off" title="Прикріпити відео"><i class="fa fa-play"></i></a>
+                  <button type="button" class="media-tile__clear-video" style="display:none;" title="Прибрати відео">&times;</button>
+                  <input type="hidden" data-role="video" name="module_hydrophob_info_block_rows[__index__][video]" value="" id="input-row-__index__-video" />
+                </span>
+              </div>
+            </div>
+            
+                  </div>
+                </div>
+</template>
       </div>
+          </div>
+
+          <div class="hydro-tab" data-tab-title="{{ tab_display|default('Показ') }}" data-tab-icon="fa-eye">
 
       <div class="form-group">
         <label for="input-status">{{ entry_status }}</label>
@@ -78,43 +123,12 @@
           <option value="0" {% if not status %}selected="selected"{% endif %}>{{ text_disabled }}</option>
         </select>
       </div>
-    </form>
+          </div>
+</form>
   </div>
 </div>
 
-<script>
-var infoBlockProducts = [{% for product in products %}{id: {{ product.product_id }}, name: '{{ product.name|escape('js') }}'}{% if not loop.last %},{% endif %}{% endfor %}];
-var infoBlockRowNext = {{ next_row_index }};
-var infoBlockTextSelect = '{{ text_select|escape('js') }}';
-
-function infoBlockInitRow(row) {
-  var removeBtn = row.querySelector('.btn-remove-row');
-  if (removeBtn) {
-    removeBtn.addEventListener('click', function () {
-      row.parentNode.removeChild(row);
-    });
-  }
-}
-
-document.querySelectorAll('#rows-list .hydro-row').forEach(infoBlockInitRow);
-
-// Акордеон рядів
-document.getElementById('rows-list').addEventListener('click', function (e) {
-  if (e.target.closest('.btn-remove-row') || e.target.closest('a[data-toggle]') || e.target.closest('select')) return;
-  var head = e.target.closest('.hydro-row__toggle');
-  if (!head) return;
-  head.closest('.hydro-row').classList.toggle('hydro-row--collapsed');
-});
-
-// Прев'ю в шапці = вибраний товар
-document.getElementById('rows-list').addEventListener('change', function (e) {
-  var sel = e.target.closest('.input-product');
-  if (!sel) return;
-  var prev = sel.closest('.hydro-row').querySelector('.hydro-row__preview');
-  if (prev) prev.textContent = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
-});
-
-// Відео-пікер (медіатека, filter_type=video)
+<script>// Відео-пікер (медіатека, filter_type=video)
 function syncMediaTile(tile) {
   var input = tile.querySelector('input[data-role=video]');
   var play = tile.querySelector('.media-tile__play');
@@ -161,55 +175,9 @@ $(document).on('click', 'a[data-toggle="video"]', function (e) {
   });
 });
 
-// заповнити прев'ю при завантаженні
-setTimeout(function () {
-  document.querySelectorAll('#rows-list .hydro-row').forEach(function (row) {
-    var sel = row.querySelector('.input-product');
-    var prev = row.querySelector('.hydro-row__preview');
-    if (sel && prev && sel.selectedIndex > 0) prev.textContent = sel.options[sel.selectedIndex].text;
-  });
-}, 300);
-
-
-document.getElementById('btn-add-row').addEventListener('click', function() {
-  var idx = infoBlockRowNext++;
-  var wrap = document.createElement('div');
-  wrap.innerHTML =
-    '<div class="hydro-row" id="row-' + idx + '">' +
-      '<div class="hydro-row__head hydro-row__toggle"><i class="fa fa-chevron-down hydro-row__chevron"></i><strong>{{ entry_row|escape('js') }}</strong><span class="hydro-row__preview"></span><button type="button" class="btn btn-danger btn-sm btn-remove-row"><i class="fa fa-minus-circle"></i></button></div>' +
-      '<div class="hydro-row__body">' +
-      '<div class="row">' +
-                {% for category in categories %}
-        '<option value="{{ category.category_id }}">{{ category.name|escape('js') }}</option>' +
-        {% endfor %}
-        '</select></div></div>' +
-        '<div class="col-sm-6"><div class="form-group"><label>{{ entry_product|escape('js') }}</label><select name="module_hydrophob_info_block_rows[' + idx + '][product_id]" class="form-control input-product">' + '<option value="">' + infoBlockTextSelect + '</option>' + infoBlockProducts.map(function (p) { return '<option value="' + p.id + '">' + p.name + '</option>'; }).join('') + '</select></div></div>' +
-        
-      '</div>' +
-      '<div class="row">' +
-        '<div class="col-sm-3"><label>{{ entry_poster|escape('js') }}</label><br/><a href="" id="thumb-row-' + idx + '-poster" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" style="max-width:160px;" /></a><input type="hidden" name="module_hydrophob_info_block_rows[' + idx + '][poster]" value="" id="input-row-' + idx + '-poster" /></div>' +
-      '</div>' +
-    '</div>' +
-    '</div>';
-
-  var row = wrap.firstElementChild;
-  document.getElementById('rows-list').appendChild(row);
-  infoBlockInitRow(row);
-});
 </script>
 
 <style>
-.hydro-repeater { background: #f7f9fc; border: 1px solid #dfe6f1; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
-.hydro-repeater__head { align-items: center; display: flex; justify-content: space-between; margin-bottom: 10px; }
-.hydro-repeater__head h4 { margin: 0; }
-.hydro-row { background: #fff; border: 1px solid #e4eaf3; border-radius: 8px; margin-bottom: 10px; padding: 12px; }
-.hydro-row__toggle { cursor: pointer; gap: 10px; user-select: none; }
-.hydro-row__toggle .btn-remove-row { margin-left: auto; }
-.hydro-row__chevron { color: #7f96ad; font-size: 12px; transition: transform .18s ease; }
-.hydro-row:not(.hydro-row--collapsed) .hydro-row__chevron { transform: rotate(90deg); }
-.hydro-row__preview { color: #8fa2b5; flex: 1; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hydro-row--collapsed .hydro-row__body { display: none; }
-.hydro-row--collapsed { padding-bottom: 8px; }
 .media-tile { display: inline-block; position: relative; }
 .media-tile .img-thumbnail { display: block; margin: 0; padding: 2px; }
 .media-tile .img-thumbnail img { display: block; height: 96px; object-fit: cover; width: 96px; }
@@ -219,7 +187,31 @@ document.getElementById('btn-add-row').addEventListener('click', function() {
 .media-tile__play--on:hover, .media-tile__play--off:hover { background: #1D9CB2; color: #fff; }
 .media-tile__play i { margin-left: 2px; }
 .media-tile__clear-video { background: #fff; border: 1px solid #e3b3b3; border-radius: 50%; color: #c66; cursor: pointer; font-size: 13px; height: 22px; line-height: 1; padding: 0; position: absolute; right: -7px; top: -7px; width: 22px; z-index: 3; }
-.hydro-row__head { align-items: center; display: flex; justify-content: space-between; margin-bottom: 8px; }
 </style>
 
+
+<script>
+// Унікальні цілі медіаменеджера незалежно від порядку та видалення рядків.
+(function () {
+  var mediaId = 0;
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a[data-toggle="image"], a[data-toggle="video"]');
+    if (!link || !link.closest('[data-repeater-row]')) return;
+    var box = link.closest('.hp-media-box, .media-tile, .delivery-icon-tile');
+    if (!box) return;
+    var image = box.querySelector('a[data-toggle="image"]');
+    var poster = box.querySelector('input[type="hidden"]:not([data-role="video"])');
+    var video = box.querySelector('input[data-role="video"]');
+    var play = box.querySelector('a[data-toggle="video"]');
+    var id = 'hydro-media-' + (++mediaId);
+    if (image) image.id = id + '-thumb';
+    if (poster) poster.id = id + '-poster';
+    if (video && play) {
+      video.id = id + '-video';
+      play.setAttribute('data-video-input', video.id);
+      $(play).data('video-input', video.id);
+    }
+  }, true);
+})();
+</script>
 {{ footer }}

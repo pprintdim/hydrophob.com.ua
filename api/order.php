@@ -68,6 +68,130 @@ if (mb_strlen($name) > 200 || mb_strlen($phone) > 50 || mb_strlen($email) > 200
     hydro_json(['ok' => false, 'error' => 'field too long'], 422);
 }
 
+// Місто й відділення/поштомат — лише обрані з підказок (як на autochemicals, 2026-12-10).
+// Фронт шле ref із довідника (delivery.city_ref / delivery.branch_ref), тут він звіряється
+// з довідником перевізника: НП — api.novaposhta.ua, Meest — publicapi.meest.com. Місто для
+// Укрпошти й курʼєра — з довідника НП; відділення Укрпошти й адреса курʼєра — вручну.
+// Збій API довідника (null) замовлення не блокує. Відповідь — {ok:false, error, errors:{поле}}.
+function hydro_http_json(string $url, ?string $post = null): ?array
+{
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 8);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 4);
+    if ($post !== null) {
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+    } else {
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Accept: application/json']);
+    }
+    $out = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($out === false || $code !== 200) {
+        return null;
+    }
+    $data = json_decode((string)$out, true);
+    return is_array($data) ? $data : null;
+}
+
+// Повертає ['ok' => true] | ['ok' => false, 'field' => 'city'|'branch'] | null — довідник недоступний.
+// $branchRef === null — відділення не перевіряємо (курʼєр, Укрпошта).
+function hydro_verify_destination(string $source, string $cityRef, string $cityName, ?string $branchRef): ?array
+{
+    if ($source === 'meest') {
+        if (!preg_match('/^[0-9a-z-]{8,64}$/i', $cityRef)) {
+            return ['ok' => false, 'field' => 'city'];
+        }
+        $city = trim((string)preg_replace('/^(м\.|с\.|смт\.?)\s*/ui', '', explode(',', $cityName)[0]));
+        if (mb_strlen($city) < 2) {
+            return ['ok' => false, 'field' => 'city'];
+        }
+        $data = hydro_http_json('https://publicapi.meest.com/branches?' . http_build_query(['city' => $city, 'lang' => 'ua']));
+        if ($data === null) {
+            return null;
+        }
+        $cityOk = false;
+        $branchOk = false;
+        foreach ((array)($data['result'] ?? []) as $item) {
+            if (trim((string)($item['city_id'] ?? '')) !== $cityRef) {
+                continue;
+            }
+            $cityOk = true;
+            if ($branchRef !== null && $branchRef !== '' && trim((string)($item['br_id'] ?? '')) === $branchRef) {
+                $branchOk = true;
+            }
+        }
+        if (!$cityOk) {
+            return ['ok' => false, 'field' => 'city'];
+        }
+        if ($branchRef !== null && !$branchOk) {
+            return ['ok' => false, 'field' => 'branch'];
+        }
+        return ['ok' => true];
+    }
+
+    $uuid = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
+    if (!preg_match($uuid, $cityRef)) {
+        return ['ok' => false, 'field' => 'city'];
+    }
+    $np = function (string $method, array $props) {
+        return hydro_http_json('https://api.novaposhta.ua/v2.0/json/', json_encode([
+            'apiKey'           => hydro_env('NP_API_KEY'),
+            'modelName'        => 'Address',
+            'calledMethod'     => $method,
+            'methodProperties' => $props,
+        ]));
+    };
+    $data = $np('getCities', ['Ref' => $cityRef]);
+    if ($data === null || !isset($data['success'])) {
+        return null;
+    }
+    if (empty($data['data'][0]['Description'])) {
+        return ['ok' => false, 'field' => 'city'];
+    }
+    if ($branchRef === null) {
+        return ['ok' => true];
+    }
+    if (!preg_match($uuid, $branchRef)) {
+        return ['ok' => false, 'field' => 'branch'];
+    }
+    $data = $np('getWarehouses', ['CityRef' => $cityRef, 'Ref' => $branchRef, 'Language' => 'UA']);
+    if ($data === null || !isset($data['success'])) {
+        return null;
+    }
+    $wh = $data['data'][0] ?? null;
+    if (!$wh || ($wh['Ref'] ?? '') !== $branchRef || ($wh['CityRef'] ?? $cityRef) !== $cityRef) {
+        return ['ok' => false, 'field' => 'branch'];
+    }
+    return ['ok' => true];
+}
+
+if ($dMethod !== 'pickup' && $dType !== 'pickup') {
+    $dCityRef = trim((string)($delivery['city_ref'] ?? ''));
+    $dBranchRef = trim((string)($delivery['branch_ref'] ?? ''));
+    $byDirectory = $dType === 'branch' && in_array($dMethod, ['np', 'meest'], true);
+    $check = hydro_verify_destination($dMethod === 'meest' ? 'meest' : 'np', $dCityRef, $dCity, $byDirectory ? $dBranchRef : null);
+
+    if (is_array($check) && empty($check['ok'])) {
+        $texts = [
+            'city'   => 'Оберіть населений пункт зі списку підказок',
+            'pickup' => 'Оберіть відділення або поштомат зі списку підказок',
+        ];
+        $errors = [];
+        if ($check['field'] === 'city') {
+            $errors['city'] = $texts['city'];
+            if ($byDirectory && $dBranchRef === '') {
+                $errors['pickup'] = $texts['pickup'];
+            }
+        } else {
+            $errors['pickup'] = $texts['pickup'];
+        }
+        hydro_json(['ok' => false, 'error' => reset($errors), 'errors' => $errors], 422);
+    }
+}
+
 // Вхід необовʼязковий (2026-12-08): залогіненого привʼязуємо до замовлення за OC-сесією
 // (движок db, кука OCSESSID), гість оформлює без входу й без реєстрації.
 $customerId = 0;
@@ -135,7 +259,16 @@ foreach ($items as $item) {
     $sum = $price * $qty;
     $total += $sum;
     $lines[] = sprintf('- %s — %d шт x %s грн = %s грн', $p['name'], $qty, $price, $sum);
+    // категорія (UA) — для items у GA4 purchase
+    $catStmt = $db->prepare("SELECT cd.name FROM " . DB_PREFIX . "product_to_category ptc
+        JOIN " . DB_PREFIX . "category_description cd ON cd.category_id = ptc.category_id AND cd.language_id = 2
+        WHERE ptc.product_id = ? LIMIT 1");
+    $catPid = (int)$p['product_id'];
+    $catStmt->bind_param('i', $catPid);
+    $catStmt->execute();
+    $catRow = $catStmt->get_result()->fetch_assoc();
     $orderProducts[] = [
+        'category'   => (string)($catRow['name'] ?? ''),
         'product_id' => (int)$p['product_id'],
         'name'       => $p['name'],
         'model'      => $pid,
@@ -248,6 +381,16 @@ file_put_contents($orderFile, json_encode([
     'payment' => $payment,
     'payment_status' => $payment === 'wayforpay' ? 'pending' : 'n/a',
     'lines' => $lines,
+    // позиції для GA4 purchase (сторінка успіху читає їх до відображення)
+    'items' => array_map(function ($op) {
+        return [
+            'id'       => $op['model'],
+            'name'     => $op['name'],
+            'category' => $op['category'],
+            'price'    => $op['price'],
+            'quantity' => $op['quantity'],
+        ];
+    }, $orderProducts),
 ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
 
 // ===== акаунт за email замовлення не створюємо (2026-12-08): реєстрація необовʼязкова, як на autochemicals =====

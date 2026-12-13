@@ -1,6 +1,17 @@
 <?php
 class ControllerErrorNotFound extends Controller {
     public function index() {
+        // /privacy/ -> 301 на /privacy (слеш у кінці для сторінок без каталогу); решта лишається чесним 404
+        $uri = (string)($this->request->server['REQUEST_URI'] ?? '');
+        $path = (string)parse_url($uri, PHP_URL_PATH);
+        if (strlen($path) > 1 && substr($path, -1) === '/' && preg_match('#^/([a-z]+)/$#', $path, $m)) {
+            $legal = json_decode((string)@file_get_contents(DIR_APPLICATION . '../data/legal.json'), true);
+            if (is_array($legal) && isset($legal[$m[1]])) {
+                $query = (string)parse_url($uri, PHP_URL_QUERY);
+                $this->response->redirect('/' . $m[1] . ($query !== '' ? '?' . $query : ''), 301);
+                return;
+            }
+        }
         $this->load->language('error/not_found');
         $this->load->model('design/hydro_menu');
         $this->load->model('design/hydro_layout');

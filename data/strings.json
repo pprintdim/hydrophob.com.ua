@@ -643,6 +643,16 @@
             "UA": "Адреса: вулиця, будинок, квартира",
             "RU": "Адрес: улица, дом, квартира",
             "EN": "Address: street, house, apartment"
+        },
+        "consentHtml": {
+            "UA": "Я погоджуюся з <a href=\"offer\" target=\"_blank\" rel=\"noopener\">публічною офертою</a> та даю згоду на обробку персональних даних згідно з <a href=\"privacy\" target=\"_blank\" rel=\"noopener\">політикою конфіденційності</a>",
+            "RU": "Я соглашаюсь с <a href=\"offer\" target=\"_blank\" rel=\"noopener\">публичной офертой</a> и даю согласие на обработку персональных данных согласно <a href=\"privacy\" target=\"_blank\" rel=\"noopener\">политике конфиденциальности</a>",
+            "EN": "I accept the <a href=\"offer\" target=\"_blank\" rel=\"noopener\">public offer</a> and consent to the processing of my personal data under the <a href=\"privacy\" target=\"_blank\" rel=\"noopener\">privacy policy</a>"
+        },
+        "consentError": {
+            "UA": "Потрібна згода з офертою та на обробку персональних даних.",
+            "RU": "Нужно согласие с офертой и на обработку персональных данных.",
+            "EN": "You must accept the offer and consent to data processing."
         }
     },
     "footer": {
@@ -710,6 +720,16 @@
             "UA": "Публічна оферта",
             "RU": "Публичная оферта",
             "EN": "Terms of Service"
+        },
+        "scheduleTitle": {
+            "UA": "Графік роботи",
+            "RU": "График работы",
+            "EN": "Working hours"
+        },
+        "groupTitle": {
+            "UA": "Магазини групи",
+            "RU": "Магазины группы",
+            "EN": "Group stores"
         }
     },
     "popupProduct": {
@@ -823,6 +843,85 @@
             "UA": "Детальніше",
             "RU": "Подробнее",
             "EN": "Learn more"
+        }
+    },
+    "callback": {
+        "title": {
+            "UA": "Замовити зворотний дзвінок",
+            "RU": "Заказать обратный звонок",
+            "EN": "Request a callback"
+        },
+        "descr": {
+            "UA": "Залиште номер — ми передзвонимо, підкажемо з вибором засобу та відповімо на запитання.",
+            "RU": "Оставьте номер — мы перезвоним, подскажем с выбором средства и ответим на вопросы.",
+            "EN": "Leave your number — we will call you back, help you choose a product and answer your questions."
+        },
+        "namePlaceholder": {
+            "UA": "Ваше імʼя",
+            "RU": "Ваше имя",
+            "EN": "Your name"
+        },
+        "phonePlaceholder": {
+            "UA": "Телефон",
+            "RU": "Телефон",
+            "EN": "Phone"
+        },
+        "consentHtml": {
+            "UA": "Я даю згоду на обробку персональних даних згідно з <a href=\"privacy\">політикою конфіденційності</a>",
+            "RU": "Я даю согласие на обработку персональных данных согласно <a href=\"privacy\">политике конфиденциальности</a>",
+            "EN": "I consent to the processing of my personal data in accordance with the <a href=\"privacy\">privacy policy</a>"
+        },
+        "button": {
+            "UA": "Передзвоніть мені",
+            "RU": "Перезвоните мне",
+            "EN": "Call me back"
+        },
+        "success": {
+            "UA": "Дякуємо! Ми зателефонуємо вам найближчим часом.",
+            "RU": "Спасибо! Мы перезвоним вам в ближайшее время.",
+            "EN": "Thank you! We will call you back shortly."
+        },
+        "error": {
+            "UA": "Не вдалося надіслати заявку. Спробуйте ще раз або зателефонуйте нам.",
+            "RU": "Не удалось отправить заявку. Попробуйте ещё раз или позвоните нам.",
+            "EN": "Could not send the request. Please try again or call us."
+        },
+        "fab": {
+            "UA": "Передзвоніть мені",
+            "RU": "Перезвоните мне",
+            "EN": "Call me back"
+        },
+        "errorName": {
+            "UA": "Вкажіть імʼя (від 2 символів).",
+            "RU": "Укажите имя (от 2 символов).",
+            "EN": "Please enter your name (2+ characters)."
+        },
+        "errorPhone": {
+            "UA": "Перевірте номер телефону.",
+            "RU": "Проверьте номер телефона.",
+            "EN": "Please check the phone number."
+        },
+        "errorConsent": {
+            "UA": "Потрібна згода на обробку персональних даних.",
+            "RU": "Нужно согласие на обработку персональных данных.",
+            "EN": "Consent to personal data processing is required."
+        }
+    },
+    "error404": {
+        "title": {
+            "UA": "Сторінку не знайдено",
+            "RU": "Страница не найдена",
+            "EN": "Page not found"
+        },
+        "text": {
+            "UA": "Схоже, такої сторінки немає або її перенесли. Поверніться на головну — там усе, що потрібно.",
+            "RU": "Похоже, такой страницы нет или её перенесли. Вернитесь на главную — там всё, что нужно.",
+            "EN": "It looks like this page does not exist or has been moved. Head back to the homepage — everything you need is there."
+        },
+        "button": {
+            "UA": "На головну",
+            "RU": "На главную",
+            "EN": "Back to homepage"
         }
     }
 }

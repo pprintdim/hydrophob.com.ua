@@ -26,22 +26,40 @@ class ControllerCheckoutHydroSuccess extends Controller {
 		$order['used_at'] = date('c');
 		file_put_contents($file, json_encode($order, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
 
-		$env = $this->readEnv($root . '.env');
-		$anMode = ($env['ANALYTICS_MODE'] ?? 'test') === 'production' ? 'production' : 'test';
-
 		$data['order_id'] = $order['order_id'] ?? '';
-		$data['total'] = (string)($order['total'] ?? '');
+		$data['total'] = (float)($order['total'] ?? 0);
 		$data['home'] = $this->url->link('common/home');
-		// контейнер GTM — коли задано, GA4/Ads вантажаться з нього
-		$gtm = trim((string)$this->config->get('config_analytics_gtm'));
+
+		// GA4/Ads/GTM — з налаштувань (config_analytics_*), як на головній: .env цього сайту ID не містить
+		$data['analytics_head'] = $this->load->controller('common/analytics');
 		$data['analytics'] = array(
-			'gtm'      => $gtm,
-			'mode'     => $anMode,
-			'ga4'      => trim($env['GA4_ID'] ?? ''),
-			// тег Ads і мітка — з налаштувань (як на головній); .env лишається запасним джерелом
-			'ads'      => trim((string)$this->config->get('config_analytics_ads')) ?: trim($env['GOOGLE_ADS_ID'] ?? ''),
-			'adsLabel' => trim((string)$this->config->get('config_analytics_ads_label')) ?: trim($env['GOOGLE_ADS_PURCHASE_LABEL'] ?? ''),
+			'gtm'      => trim((string)$this->config->get('config_analytics_gtm')),
+			'ga4'      => trim((string)$this->config->get('config_analytics_ga4')),
+			'ads'      => trim((string)$this->config->get('config_analytics_ads')),
+			'adsLabel' => trim((string)$this->config->get('config_analytics_ads_label')),
 		);
+
+		// purchase: позиції з json замовлення; не шлемо, якщо WayForPay уже повідомив про відмову оплати
+		$items = array();
+		foreach ((array)($order['items'] ?? array()) as $line) {
+			$items[] = array(
+				'item_id'       => (string)($line['id'] ?? ''),
+				'item_name'     => (string)($line['name'] ?? ''),
+				'item_brand'    => 'Hydrophob',
+				'item_category' => (string)($line['category'] ?? ''),
+				'price'         => (float)($line['price'] ?? 0),
+				'quantity'      => (int)($line['quantity'] ?? 1),
+			);
+		}
+		$paymentStatus = (string)($order['payment_status'] ?? 'n/a');
+		$data['purchase_json'] = json_encode(array(
+			'transaction_id' => (string)$data['order_id'],
+			'value'          => $data['total'],
+			'currency'       => 'UAH',
+			'payment_type'   => (string)($order['payment'] ?? ''),
+			'items'          => $items,
+		), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+		$data['send_purchase'] = strpos($paymentStatus, 'failed') !== 0;
 		$data['asset_version'] = (string)max(1, (int)@filemtime(DIR_APPLICATION . '../catalog/view/theme/default/stylesheet/hydrophob.css'), (int)@filemtime(DIR_APPLICATION . '../catalog/view/theme/default/javascript/hydrophob.js'), (int)@filemtime(DIR_APPLICATION . '../catalog/view/theme/default/javascript/hydrophob-checkout.js'));
 
 		$this->document->setTitle('Замовлення прийнято — Hydrophob');

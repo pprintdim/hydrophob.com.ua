@@ -1,4 +1,4 @@
 <?php
 // Text
-$_['text_title'] = 'Оплата через платіжну систему WayForPay';
+$_['text_title'] = 'Card payment online';
 ?>

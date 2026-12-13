@@ -25,3 +25,10 @@ system/storage/
 image/cache/
 backups/
 deploy.sh
+
+# генеровані медіа й робочі копії
+image/catalog/video-mobile/
+*.lock
+*.bak-*
+image/catalog/video/**/*.mp4
+image/catalog/video/*.mp4

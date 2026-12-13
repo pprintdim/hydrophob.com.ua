@@ -92,6 +92,8 @@ class ControllerCheckoutHydroCheckout extends Controller {
 		// версія статики: найсвіжіший із css і js чекауту (статика кешується на рік, тож правка JS теж має міняти ?v)
 		$data['asset_version'] = (string)max((int)@filemtime($root . 'catalog/view/theme/default/stylesheet/hydrophob.css'), (int)@filemtime($root . 'catalog/view/theme/default/javascript/hydrophob-checkout.js'), (int)@filemtime($root . 'catalog/view/theme/default/javascript/hydrophob.js'), 1);
 
+		$data['analytics_head'] = $this->load->controller('common/analytics');
+
 		$this->response->setOutput($this->load->view('checkout/hydro_checkout', $data));
 	}
 

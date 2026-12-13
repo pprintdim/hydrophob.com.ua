@@ -24,3 +24,6 @@ $_['entry_sort_order']     = 'Порядок сортування';
 $_['error_permission']     = 'У вас немає прав для зміни цього модуля!';
 $_['error_merchant']       = 'Вкажіть Merchant Account!';
 $_['error_secretkey']      = 'Вкажіть Secret Key!';
+
+$_['entry_pending_status'] = 'Статус до оплати';
+$_['help_pending_status'] = 'Ставиться одразу після оформлення, поки оплата не підтверджена.';

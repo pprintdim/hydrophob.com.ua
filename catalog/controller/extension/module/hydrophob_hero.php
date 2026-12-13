@@ -13,7 +13,8 @@ class ControllerExtensionModuleHydrophobHero extends Controller {
 		$strings = $this->readJson('data/strings.json');
 
 		$title_html_setting = $this->config->get('module_hydrophob_hero_title_html');
-		$data['title_html'] = $this->getLocalizedValue($title_html_setting, $lang_id, $strings['hero']['titleHtml'] ?? array());
+		// адмінка зберігає значення екранованими — заголовок із <span> має дійти живим
+		$data['title_html'] = html_entity_decode($this->getLocalizedValue($title_html_setting, $lang_id, $strings['hero']['titleHtml'] ?? array()), ENT_QUOTES, 'UTF-8');
 
 		$poster_setting = $this->config->get('module_hydrophob_hero_poster');
 		$data['poster'] = $poster_setting ? 'image/' . $poster_setting : ($images['hero']['poster'] ?? 'image/hydrophob/hero-poster.webp');
@@ -39,6 +40,28 @@ class ControllerExtensionModuleHydrophobHero extends Controller {
 			}
 		}
 		$data['slides'] = $slides;
+
+		// VideoObject на кожен ролик героя — Google показує їх у відео-видачі
+		$base = rtrim($this->config->get('config_ssl') ?: $this->config->get('config_url'), '/') . '/';
+		// <br> і межі тегів -> пробіл, інакше слова склеюються («водиHydrophob»)
+		$name = trim(preg_replace('/\s+/u', ' ', preg_replace('/<[^>]*>/', ' ', html_entity_decode((string)$data['title_html'], ENT_QUOTES, 'UTF-8'))));
+		$data['video_schema'] = array();
+		foreach ($slides as $i => $slide) {
+			$file = DIR_APPLICATION . '../' . ltrim($slide['video'], '/');
+			if (!is_file($file) || $slide['poster'] === '') {
+				continue;
+			}
+			$data['video_schema'][] = array(
+				'@context'     => 'https://schema.org',
+				'@type'        => 'VideoObject',
+				'name'         => ($name !== '' ? $name : 'Hydrophob') . ' — ' . ($i + 1),
+				'description'  => $name !== '' ? $name : 'Hydrophob',
+				'thumbnailUrl' => $base . ltrim($slide['poster'], '/'),
+				'contentUrl'   => $base . ltrim($slide['video'], '/'),
+				'uploadDate'   => date('c', filemtime($file)),
+				'isFamilyFriendly' => true,
+			);
+		}
 
 		return $this->load->view('extension/module/hydrophob_hero', $data);
 	}

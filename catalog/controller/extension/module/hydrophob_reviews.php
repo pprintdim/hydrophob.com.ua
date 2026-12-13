@@ -62,7 +62,8 @@ class ControllerExtensionModuleHydrophobReviews extends Controller {
 	private function localized($field, $language_id, $legacy_fallback) {
 		$values = $this->config->get($this->code . '_' . $field);
 		if (is_array($values) && isset($values[$language_id]) && $values[$language_id] !== '') {
-			return $values[$language_id];
+			// адмінка зберігає значення екранованими — HTML-поля повертаємо живими тегами
+			return html_entity_decode($values[$language_id], ENT_QUOTES, 'UTF-8');
 		}
 
 		$key = $this->legacyLangKey();

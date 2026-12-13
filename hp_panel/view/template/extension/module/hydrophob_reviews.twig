@@ -25,7 +25,8 @@
         <h3 class="panel-title"><i class="fa fa-pencil"></i> {{ text_edit }}</h3>
       </div>
       <div class="panel-body">
-        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-module" class="form-horizontal">
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-module" class="form-horizontal" data-hydro-tabs>
+          <div class="hydro-tab" data-tab-title="{{ tab_general|default('Основні') }}" data-tab-icon="fa-sliders">
 
           <ul class="nav nav-tabs hydro-tabs hydro-global-langs">
             {% for language in languages %}
@@ -37,26 +38,29 @@
             <div class="hydro-card__title">{{ entry_title_html }}</div>
             {% for language in languages %}
             <div class="lang-field lang-field-{{ language.language_id }}"{% if not loop.first %} style="display:none;"{% endif %}>
-              <input type="text" name="module_hydrophob_reviews_title_html[{{ language.language_id }}]" value="{{ title_html[language.language_id] is defined ? title_html[language.language_id] : '' }}" class="form-control" />
+              <input type="text" name="module_hydrophob_reviews_title_html[{{ language.language_id }}]" value="{{ title_html[language.language_id] is defined ? title_html[language.language_id] : '' }}" class="form-control" placeholder="{{ entry_title_html }}" />
             </div>
             {% endfor %}
           </div>
+          </div>
 
-          <div class="hydro-repeater">
-            <div class="hydro-repeater__head">
+          <div class="hydro-tab" data-tab-title="{{ tab_items|default('Відгуки') }}" data-tab-icon="fa-list">
+
+          <div class="hydro-rep">
+            <div class="hydro-rep__title">
               <h4>{{ entry_items }}</h4>
-              <button type="button" id="btn-add-review" class="btn btn-primary btn-sm"><i class="fa fa-plus-circle"></i> {{ entry_add }}</button>
+              
             </div>
-            <div id="reviews-body">
+            <div id="reviews-body" data-repeater data-prefix="module_hydrophob_reviews_items">
               {% for i, item in items %}
-              <div class="hydro-row hydro-row--collapsed" id="review-row{{ i }}">
-                <div class="hydro-row__head hydro-row__toggle">
-                  <i class="fa fa-chevron-right hydro-row__chevron"></i>
-                  <strong>{{ entry_item }} {{ i + 1 }}</strong>
-                  <span class="hydro-row__preview">{{ item.message[2] is defined ? item.message[2]|striptags|slice(0, 60) : '' }}</span>
-                  <button type="button" class="btn btn-danger btn-sm btn-remove-review"><i class="fa fa-minus-circle"></i></button>
-                </div>
-                <div class="row hydro-row__body">
+              <div class="hydro-rep__row" data-repeater-row>
+                  <div class="hydro-rep__head" data-repeater-toggle>
+                    <span class="hydro-rep__grip" data-repeater-grip title="{{ text_drag|default('Перетягніть, щоб змінити порядок') }}"><i class="fa fa-bars"></i></span>
+                    <i class="fa fa-chevron-down hydro-rep__chev"></i>
+                    <span class="hydro-rep__preview" data-repeater-preview>{{ loop.index }}</span>
+                    <button type="button" class="btn btn-danger btn-xs" data-repeater-remove title="{{ button_remove|default('Видалити') }}"><i class="fa fa-minus-circle"></i></button>
+                  </div>
+                  <div class="hydro-rep__body"><div class="row">
                   <div class="col-sm-3">
                     <span class="media-tile">
                           <a href="" id="thumb-review{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ item.thumb_poster }}" alt="" data-placeholder="{{ placeholder }}" /></a>
@@ -72,7 +76,7 @@
                       {% for language in languages %}
                       <div class="lang-field lang-field-{{ language.language_id }}"{% if not loop.first %} style="display:none;"{% endif %}>
                         <div style="display:flex; gap:8px;">
-                          <input type="text" name="module_hydrophob_reviews_items[{{ i }}][message][{{ language.language_id }}]" value="{{ item.message[language.language_id] is defined ? item.message[language.language_id] : '' }}" placeholder="{{ entry_message }}" class="form-control" style="flex:1;" />
+                          <input type="text" name="module_hydrophob_reviews_items[{{ i }}][message][{{ language.language_id }}]" value="{{ item.message[language.language_id] is defined ? item.message[language.language_id] : '' }}" placeholder="{{ entry_message }}" class="form-control" style="flex:1;"{% if language.code == 'uk-ua' %} data-preview{% endif %} />
                           <input type="text" name="module_hydrophob_reviews_items[{{ i }}][alt][{{ language.language_id }}]" value="{{ item.alt[language.language_id] is defined ? item.alt[language.language_id] : '' }}" placeholder="{{ entry_alt }}" class="form-control" style="flex:1;" />
                         </div>
                       </div>
@@ -80,10 +84,50 @@
                     </div>
                   </div>
                 </div>
-              </div>
+                  </div>
+                </div>
               {% endfor %}
             </div>
+<button type="button" class="btn btn-primary hydro-rep__add" data-repeater-add><i class="fa fa-plus-circle"></i> {{ button_add|default(entry_add|default('Додати')) }}</button>
+<template data-repeater-template>
+<div class="hydro-rep__row is-open" data-repeater-row>
+                  <div class="hydro-rep__head" data-repeater-toggle>
+                    <span class="hydro-rep__grip" data-repeater-grip title="{{ text_drag|default('Перетягніть, щоб змінити порядок') }}"><i class="fa fa-bars"></i></span>
+                    <i class="fa fa-chevron-down hydro-rep__chev"></i>
+                    <span class="hydro-rep__preview" data-repeater-preview></span>
+                    <button type="button" class="btn btn-danger btn-xs" data-repeater-remove title="{{ button_remove|default('Видалити') }}"><i class="fa fa-minus-circle"></i></button>
+                  </div>
+                  <div class="hydro-rep__body"><div class="row">
+                  <div class="col-sm-3">
+                    <span class="media-tile">
+                          <a href="" id="thumb-review__index__" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" /></a>
+                          <input type="hidden" name="module_hydrophob_reviews_items[__index__][poster]" value="" id="input-review__index__" />
+                          <a href="" data-toggle="video" data-video-input="input-review-video__index__" class="media-tile__play media-tile__play--off" title="Прикріпити відео"><i class="fa fa-play"></i></a>
+                          <button type="button" class="media-tile__clear-video" style="display:none;" title="Прибрати відео">&times;</button>
+                          <input type="hidden" data-role="video" name="module_hydrophob_reviews_items[__index__][video]" value="" id="input-review-video__index__" />
+                        </span>
+                  </div>
+                  <div class="col-sm-9">
+                    <div class="hydro-card">
+                      <div class="hydro-card__title">Заголовок та альт тексти</div>
+                      {% for language in languages %}
+                      <div class="lang-field lang-field-{{ language.language_id }}"{% if not loop.first %} style="display:none;"{% endif %}>
+                        <div style="display:flex; gap:8px;">
+                          <input type="text" name="module_hydrophob_reviews_items[__index__][message][{{ language.language_id }}]" value="" placeholder="{{ entry_message }}" class="form-control" style="flex:1;"{% if language.code == 'uk-ua' %} data-preview{% endif %} />
+                          <input type="text" name="module_hydrophob_reviews_items[__index__][alt][{{ language.language_id }}]" value="" placeholder="{{ entry_alt }}" class="form-control" style="flex:1;" />
+                        </div>
+                      </div>
+                      {% endfor %}
+                    </div>
+                  </div>
+                </div>
+                  </div>
+                </div>
+</template>
           </div>
+          </div>
+
+          <div class="hydro-tab" data-tab-title="{{ tab_display|default('Показ') }}" data-tab-icon="fa-eye">
 
           <div class="form-group">
             <label class="col-sm-2 control-label" for="input-status">{{ entry_status }}</label>
@@ -94,36 +138,20 @@
               </select>
             </div>
           </div>
-
-        </form>
+          </div>
+</form>
       </div>
     </div>
   </div>
 </div>
 
 <script>
-var reviewRowIndex = {{ next_index }};
 var reviewLangs = [
 {% for language in languages %}
   { id: {{ language.language_id }}, name: '{{ language.name|escape('js') }}' }{% if not loop.last %},{% endif %}
 {% endfor %}
 ];
-var reviewPlaceholder = '{{ placeholder|escape('js') }}';
 var reviewActiveLang = String(reviewLangs.length ? reviewLangs[0].id : '');
-
-function reviewLangFields(idx) {
-  var html = '';
-  reviewLangs.forEach(function (l) {
-    var vis = String(l.id) === reviewActiveLang ? '' : ' style="display:none;"';
-    html += '<div class="lang-field lang-field-' + l.id + '"' + vis + '>' +
-      '<div style="display:flex;gap:8px;">' +
-        '<input type="text" name="module_hydrophob_reviews_items[' + idx + '][message][' + l.id + ']" placeholder="{{ entry_message|escape('js') }}" class="form-control" style="flex:1;" />' +
-        '<input type="text" name="module_hydrophob_reviews_items[' + idx + '][alt][' + l.id + ']" placeholder="{{ entry_alt|escape('js') }}" class="form-control" style="flex:1;" />' +
-      '</div>' +
-    '</div>';
-  });
-  return html;
-}
 
 // Глобальний перемикач мов: показує поля лише активної мови у ВСІЙ формі (шапка + всі ряди)
 document.querySelectorAll('.hydro-global-langs a[data-lang]').forEach(function (a) {
@@ -136,15 +164,6 @@ document.querySelectorAll('.hydro-global-langs a[data-lang]').forEach(function (
       el.style.display = el.classList.contains('lang-field-' + reviewActiveLang) ? '' : 'none';
     });
   });
-});
-
-
-// Акордеон рядів (початково згорнуто; клік по шапці розгортає)
-document.getElementById('reviews-body').addEventListener('click', function (e) {
-  if (e.target.closest('.btn-remove-review') || e.target.closest('a[data-toggle]')) return;
-  var head = e.target.closest('.hydro-row__toggle');
-  if (!head) return;
-  head.closest('.hydro-row').classList.toggle('hydro-row--collapsed');
 });
 
 
@@ -197,57 +216,12 @@ $(document).on('click', 'a[data-toggle="video"]', function (e) {
   });
 });
 
-document.getElementById('btn-add-review').addEventListener('click', function() {
-  var list = document.getElementById('reviews-body');
-  var row = document.createElement('div');
-  row.className = 'hydro-row';  // новий ряд одразу розгорнутий
-  row.id = 'review-row' + reviewRowIndex;
-
-  row.innerHTML =
-    '<div class="hydro-row__head hydro-row__toggle"><i class="fa fa-chevron-down hydro-row__chevron"></i><strong>{{ entry_item|escape('js') }} ' + (reviewRowIndex + 1) + '</strong><span class="hydro-row__preview"></span><button type="button" class="btn btn-danger btn-sm btn-remove-review"><i class="fa fa-minus-circle"></i></button></div>' +
-    '<div class="row hydro-row__body">' +
-      '<div class="col-sm-3">' +
-        '<span class="media-tile">' +
-          '<a href="" id="thumb-review' + reviewRowIndex + '" data-toggle="image" class="img-thumbnail"><img src="' + reviewPlaceholder + '" alt="" data-placeholder="' + reviewPlaceholder + '" /></a>' +
-          '<input type="hidden" name="module_hydrophob_reviews_items[' + reviewRowIndex + '][poster]" value="" id="input-review' + reviewRowIndex + '" />' +
-          '<a href="" data-toggle="video" data-video-input="input-review-video' + reviewRowIndex + '" class="media-tile__play media-tile__play--off" title="Прикріпити відео"><i class="fa fa-play"></i></a>' +
-          '<button type="button" class="media-tile__clear-video" style="display:none;">&times;</button>' +
-          '<input type="hidden" data-role="video" name="module_hydrophob_reviews_items[' + reviewRowIndex + '][video]" id="input-review-video' + reviewRowIndex + '" value="" /></span>' +
-      '</div>' +
-      '<div class="col-sm-9">' +
-        '<div class="hydro-card"><div class="hydro-card__title">Заголовок та альт тексти</div>' + reviewLangFields(reviewRowIndex) + '</div>' +
-      '</div>' +
-    '</div>';
-
-  list.appendChild(row);
-  reviewRowIndex++;
-
-  row.querySelector('.btn-remove-review').addEventListener('click', function() {
-    row.parentNode.removeChild(row);
-  });
-});
-
-document.querySelectorAll('.btn-remove-review').forEach(function(btn) {
-  btn.addEventListener('click', function() {
-    btn.closest('.hydro-row').remove();
-  });
-});
 </script>
 
 <style>
 .hydro-card { background: linear-gradient(180deg, #fff 0%, #f8fbff 100%); border: 1px solid #dfe6f1; border-radius: 10px; margin-bottom: 14px; padding: 14px; }
 .hydro-card__title { color: #36506b; font-size: 12px; font-weight: 700; letter-spacing: .04em; margin-bottom: 9px; text-transform: uppercase; }
-.hydro-tabs { border-bottom: 0; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.hydro-tabs > li { float: none; margin: 0; }
-.hydro-tabs > li > a { background: #f7fafc; border: 1px solid #d9e4ef; border-radius: 999px; color: #4b627b; padding: 6px 10px; }
-.hydro-tabs > li.active > a, .hydro-tabs > li.active > a:hover, .hydro-tabs > li.active > a:focus { background: #e9f4ff; border-color: #acd1f1; color: #1f5d95; }
-.hydro-tab-content .form-control { border-color: #d7e3ef; border-radius: 10px; box-shadow: none; }
 .hydro-global-langs { margin-bottom: 16px; }
-.hydro-repeater { background: #f7f9fc; border: 1px solid #dfe6f1; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
-.hydro-repeater__head { align-items: center; display: flex; justify-content: space-between; margin-bottom: 10px; }
-.hydro-repeater__head h4 { margin: 0; }
-.hydro-row { background: #fff; border: 1px solid #e4eaf3; border-radius: 8px; margin-bottom: 10px; padding: 12px; }
-.hydro-row__head { align-items: center; display: flex; justify-content: space-between; margin-bottom: 8px; }
 </style>
 
 
@@ -261,11 +235,39 @@ document.querySelectorAll('.btn-remove-review').forEach(function(btn) {
 .media-tile__play--on:hover, .media-tile__play--off:hover { background: #1D9CB2; color: #fff; }
 .media-tile__play i { margin-left: 2px; }
 .media-tile__clear-video { background: #fff; border: 1px solid #e3b3b3; border-radius: 50%; color: #c66; cursor: pointer; font-size: 13px; height: 22px; line-height: 1; padding: 0; position: absolute; right: -7px; top: -7px; width: 22px; z-index: 3; }
-.hydro-row__toggle { align-items: center; cursor: pointer; display: flex; gap: 10px; user-select: none; }
-.hydro-row__chevron { color: #7f96ad; font-size: 12px; transition: transform .18s ease; }
-.hydro-row:not(.hydro-row--collapsed) .hydro-row__chevron { transform: rotate(90deg); }
-.hydro-row__preview { color: #8fa2b5; flex: 1; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hydro-row--collapsed .hydro-row__body { display: none; }
-.hydro-row__toggle .btn-remove-review { margin-left: auto; }
 </style>
+
+<script>
+// Мовні поля нових рядків використовують поточну мову форми.
+document.addEventListener('click', function (event) {
+  if (!event.target.closest('[data-repeater-add]')) return;
+  var active = document.querySelector('.hydro-global-langs li.active a');
+  if (active) active.click();
+});
+</script>
+
+<script>
+// Унікальні цілі медіаменеджера незалежно від порядку та видалення рядків.
+(function () {
+  var mediaId = 0;
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a[data-toggle="image"], a[data-toggle="video"]');
+    if (!link || !link.closest('[data-repeater-row]')) return;
+    var box = link.closest('.hp-media-box, .media-tile, .delivery-icon-tile');
+    if (!box) return;
+    var image = box.querySelector('a[data-toggle="image"]');
+    var poster = box.querySelector('input[type="hidden"]:not([data-role="video"])');
+    var video = box.querySelector('input[data-role="video"]');
+    var play = box.querySelector('a[data-toggle="video"]');
+    var id = 'hydro-media-' + (++mediaId);
+    if (image) image.id = id + '-thumb';
+    if (poster) poster.id = id + '-poster';
+    if (video && play) {
+      video.id = id + '-video';
+      play.setAttribute('data-video-input', video.id);
+      $(play).data('video-input', video.id);
+    }
+  }, true);
+})();
+</script>
 {{ footer }}

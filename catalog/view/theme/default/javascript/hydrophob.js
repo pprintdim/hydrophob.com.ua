@@ -1,3 +1,51 @@
+/* ===== GA4: спільний шар подій (ecommerce) =====
+   Події йдуть прямим gtag (GTM не потрібен). Consent Mode v2: default = denied ставить <head>-сніпет,
+   банер кукі лише оновлює згоду, тож самі події шлемо завжди — Google сам не пише кукі без згоди.
+   У test-режимі (нема GA4 ID) — лише консоль. item_id скрізь = model товару (поле id з catalog_api). */
+(function () {
+    var cfg = window.HYDRO_ANALYTICS || { mode: 'test' };
+    var CURRENCY = 'UAH';
+
+    window.hydroTrack = function (name, params) {
+        params = params || {};
+        if (cfg.mode !== 'production') {
+            console.log('%c[GA4 TEST]', 'color:#1D9CB2;font-weight:bold', name, params);
+            return;
+        }
+        if (typeof window.gtag === 'function') window.gtag('event', name, params);
+    };
+
+    // Назви й категорії в звітах завжди українські — незалежно від поточної мови сторінки
+    function ua(f) {
+        if (f === null || f === undefined) return '';
+        return typeof f === 'object' ? (f.UA !== undefined ? f.UA : '') : String(f);
+    }
+    window.hydroItem = function (p, qty, index) {
+        var item = {
+            item_id: String(p.id),
+            item_name: ua(p.title),
+            item_brand: 'Hydrophob',
+            item_category: ua(p.category),
+            price: Number(p.price) || 0,
+            quantity: qty || 1
+        };
+        if (index !== undefined) item.index = index;
+        return item;
+    };
+    // cart: [{id, qty}], products: список catalog_api -> {currency, value, items}
+    window.hydroCartPayload = function (cart, products) {
+        var items = [], value = 0;
+        (cart || []).forEach(function (line) {
+            var p = (products || []).find(function (x) { return x.id === line.id; });
+            if (!p) return;
+            items.push(window.hydroItem(p, line.qty));
+            value += (Number(p.price) || 0) * line.qty;
+        });
+        return { currency: CURRENCY, value: value, items: items };
+    };
+    window.hydroCurrency = CURRENCY;
+})();
+
 document.addEventListener('DOMContentLoaded', function() {
     const langSelectedAll = document.querySelectorAll('.header__lang-selected');
     langSelectedAll.forEach(langSelected => {
@@ -660,7 +708,12 @@ document.addEventListener("DOMContentLoaded", function() {
             // відкриваємо лише коли в кошику є товари (кнопка "Купити" додає товар цим же кліком)
             requestAnimationFrame(() => {
                 if (!window.hydroCartCount || window.hydroCartCount() > 0) {
+                    const wasOpen = cartSection.classList.contains('active');
                     cartSection.classList.add('active');
+                    // GA4 view_cart — лише коли попап справді відкрився з закритого стану
+                    if (!wasOpen && window.hydroCartSnapshot && window.hydroTrack) {
+                        window.hydroTrack('view_cart', window.hydroCartSnapshot());
+                    }
                 }
             });
         });
@@ -1040,6 +1093,15 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 0);
     }
 
+    // GA4: add_to_cart / remove_from_cart з дельтою кількості
+    function trackCart(name, id, qty) {
+        const p = getProduct(id);
+        if (!p || !window.hydroTrack || qty <= 0) return;
+        window.hydroTrack(name, { currency: window.hydroCurrency, value: (Number(p.price) || 0) * qty, items: [window.hydroItem(p, qty)] });
+    }
+    // знімок кошика для view_cart (відкриття попапа кошика)
+    window.hydroCartSnapshot = function () { return window.hydroCartPayload(cart, PRODUCTS); };
+
     function addToCart(id) {
         if (!getProduct(id)) return;
         const item = cart.find(i => i.id === id);
@@ -1050,20 +1112,27 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         saveCart();
         renderCart();
+        trackCart('add_to_cart', id, 1);
     }
 
     function setQty(id, qty) {
         const item = cart.find(i => i.id === id);
         if (!item) return;
+        const before = item.qty;
         item.qty = Math.min(Math.max(qty, 1), 100);
         saveCart();
         renderCart();
+        if (item.qty > before) trackCart('add_to_cart', id, item.qty - before);
+        else if (item.qty < before) trackCart('remove_from_cart', id, before - item.qty);
     }
 
     function removeFromCart(id) {
+        const line = cart.find(i => i.id === id);
+        const qty = line ? line.qty : 0;
         cart = cart.filter(i => i.id !== id);
         saveCart();
         renderCart();
+        trackCart('remove_from_cart', id, qty);
     }
 
     function renderCart() {
@@ -1162,6 +1231,29 @@ document.addEventListener('DOMContentLoaded', function() {
         const qty = parseInt(e.target.value, 10);
         setQty(itemEl.dataset.id, isNaN(qty) ? 1 : qty);
     });
+});
+
+
+/* ===== GA4 view_item_list: слайдер каталогу вперше потрапив у екран ===== */
+document.addEventListener('DOMContentLoaded', function() {
+    const section = document.getElementById('catalog');
+    if (!section || !('IntersectionObserver' in window)) return;
+    let products = null, visible = false, sent = false;
+    function fire() {
+        if (sent || !visible || !products || !window.hydroTrack) return;
+        sent = true;
+        window.hydroTrack('view_item_list', {
+            item_list_id: 'catalog',
+            item_list_name: 'Каталог',
+            items: products.map((p, i) => window.hydroItem(p, 1, i))
+        });
+    }
+    new IntersectionObserver(function(entries, obs) {
+        if (entries.some(e => e.isIntersecting)) { visible = true; obs.disconnect(); fire(); }
+    }, { threshold: 0.25 }).observe(section);
+    function onProducts() { products = window.HYDRO_PRODUCTS || null; fire(); }
+    if (window.HYDRO_PRODUCTS) onProducts();
+    window.addEventListener('hydro:products', onProducts);
 });
 
 
@@ -1323,6 +1415,13 @@ document.addEventListener('DOMContentLoaded', function() {
             if (ok) {
                 popup.classList.add('active');
                 document.body.classList.add('no-scroll');
+                // GA4: клік по «Детальніше» = select_item + view_item (картка товару — це попап)
+                const prod = (window.HYDRO_PRODUCTS || []).find(x => x.id === link.dataset.productId);
+                if (prod && window.hydroTrack) {
+                    const item = window.hydroItem(prod, 1);
+                    window.hydroTrack('select_item', { item_list_id: 'catalog', item_list_name: 'Каталог', items: [item] });
+                    window.hydroTrack('view_item', { currency: window.hydroCurrency, value: item.price, items: [item] });
+                }
             }
         });
     });
@@ -1548,18 +1647,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const cfg = window.HYDRO_ANALYTICS || { mode: 'test', ga4: '' };
     const CONSENT_KEY = 'hydro_cookie_consent';
 
-    // hydroTrack: у test — консоль; у production — gtag (лише після згоди)
-    window.hydroTrack = function(name, params) {
-        params = params || {};
-        if (cfg.mode !== 'production') {
-            console.log('%c[GA4 TEST]', 'color:#1D9CB2;font-weight:bold', name, params);
-            return;
-        }
-        if (localStorage.getItem(CONSENT_KEY) === 'granted' && typeof gtag === 'function') {
-            gtag('event', name, params);
-        }
-    };
-
     function applyConsent(granted) {
         if (cfg.mode === 'production' && typeof gtag === 'function') {
             gtag('consent', 'update', {
@@ -1593,11 +1680,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Подія add_to_cart (кнопки "Купити")
-    document.addEventListener('click', function(e) {
-        const buy = e.target.closest('.cart-open[data-product-id]');
-        if (buy) window.hydroTrack('add_to_cart', { item_id: buy.dataset.productId });
-    });
+    // add_to_cart шле сам кошик (addToCart нижче) — з ціною, кількістю й категорією
     // page_view у test-режимі (у production шле сам gtag config)
     if (cfg.mode !== 'production') window.hydroTrack('page_view', { page: location.pathname });
 });
@@ -1747,6 +1830,8 @@ window.hydroPhone = function (input) {
     if (input.hydroIti) return input.hydroIti;
     input.hydroIti = window.intlTelInput(input, {
         initialCountry: (input.dataset.defaultCountry || 'ua').toLowerCase(),
+        countryOrder: ['ua', 'pl', 'de', 'cz', 'us', 'gb'], // Україна першою, а не Afghanistan
+        i18n: ({ ru: { searchPlaceholder: 'Поиск страны', zeroSearchResults: 'Ничего не найдено' }, en: { searchPlaceholder: 'Search country', zeroSearchResults: 'No results found' } })[(document.documentElement.lang || '').slice(0, 2)] || { searchPlaceholder: 'Пошук країни', zeroSearchResults: 'Нічого не знайдено' },
         separateDialCode: true,
         strictMode: true,
         utilsScript: 'https://cdn.jsdelivr.net/npm/intl-tel-input@23/build/js/utils.js',
@@ -1830,7 +1915,7 @@ document.addEventListener('submit', (event) => {
             .then((r) => r.json())
             .then((json) => {
                 if (json.success) {
-                    if (typeof gtag === 'function') gtag('event', 'generate_lead', { form: 'callback' });
+                    window.hydroTrack('generate_lead', { lead_type: 'callback', form: 'callback', currency: window.hydroCurrency });
                     form.hidden = true;
                     if (success) { success.hidden = false; success.focus && success.setAttribute('tabindex', '-1'); success.focus(); }
                     return;
@@ -1955,7 +2040,12 @@ window.hydroInCart = function (id) {
             .then((r) => r.json())
             .then((json) => {
                 if (json.success) {
-                    if (typeof gtag === 'function') gtag('event', 'generate_lead', { form: 'quick_order', item_id: productInput.value });
+                    (function () {
+                        const prod = (window.HYDRO_PRODUCTS || []).find(x => x.id === productInput.value);
+                        const params = { lead_type: 'quick_order', form: 'quick_order', item_id: productInput.value, currency: window.hydroCurrency };
+                        if (prod) { params.value = Number(prod.price) || 0; params.items = [window.hydroItem(prod, 1)]; }
+                        window.hydroTrack('generate_lead', params);
+                    })();
                     form.reset();
                     phoneFull.value = '';
                     form.hidden = true;

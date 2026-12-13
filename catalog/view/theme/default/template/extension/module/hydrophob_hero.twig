@@ -11,7 +11,7 @@
                     {% if loop.first %}
                     {# перший слайд: відео грає одразу, без кнопки — дограв, і слайдер їде далі #}
                     {# src ставить JS після window.load — 10+МБ відео не блокує перший рендер #}
-                    <video class="hero__slide-video" data-src="{{ slide.video }}" poster="{{ slide.poster }}" muted playsinline preload="none"></video>
+                    <video class="hero__slide-video" data-warm="hero" data-src="{{ slide.video }}" poster="{{ slide.poster }}" muted playsinline preload="none"></video>
                     {% else %}
                     {# решта: постер + Play, відео відкривається в попапі #}
                     <img class="hero__slide-video" src="{{ slide.poster }}" alt="" loading="lazy" decoding="async">
@@ -30,3 +30,4 @@
         {% endif %}
     </div>
 </section>
+{% for block in video_schema|default([]) %}<script type="application/ld+json">{{ block|json_encode(constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_UNESCAPED_SLASHES'))|raw }}</script>{% endfor %}

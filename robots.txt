@@ -1,6 +1,6 @@
 User-agent: *
 Allow: /
-Disallow: /admin/
+Disallow: /hp_panel/
 Disallow: /api/
 Disallow: /system/
 Disallow: /checkout
@@ -16,4 +16,4 @@ Disallow: /*&order=
 Disallow: /*?limit=
 Disallow: /*&limit=
 
-Sitemap: https://hydrophob.net.ua/sitemap.xml
+Sitemap: https://hydrophob.com.ua/sitemap.xml

@@ -7,7 +7,7 @@ require __DIR__ . '/api/db.php';
 
 header('Content-Type: application/xml; charset=utf-8');
 
-$base = 'https://hydrophob.net.ua';
+$base = 'https://hydrophob.com.ua';
 
 function xmle(string $s): string {
     return htmlspecialchars($s, ENT_XML1 | ENT_QUOTES, 'UTF-8');

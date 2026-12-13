@@ -56,6 +56,18 @@ class ControllerInformationLegal extends Controller {
 		$data['footer'] = $this->load->view('common/home/footer', $menuVars);
 		$data['asset_version'] = (string)max(1, (int)@filemtime(DIR_APPLICATION . '../catalog/view/theme/default/stylesheet/hydrophob.css'), (int)@filemtime(DIR_APPLICATION . '../catalog/view/theme/default/javascript/hydrophob.js'), (int)@filemtime(DIR_APPLICATION . '../catalog/view/theme/default/javascript/hydrophob-checkout.js'));
 
+		$data['analytics_head'] = $this->load->controller('common/analytics');
+
+		// BreadcrumbList: Головна → поточна сторінка
+		$data['breadcrumb_json'] = json_encode(array(
+			'@context' => 'https://schema.org',
+			'@type' => 'BreadcrumbList',
+			'itemListElement' => array(
+				array('@type' => 'ListItem', 'position' => 1, 'name' => 'Hydrophob', 'item' => $baseUrl),
+				array('@type' => 'ListItem', 'position' => 2, 'name' => (string)$page['title'], 'item' => $baseUrl . $key),
+			),
+		), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
 		$this->response->setOutput($this->load->view('information/legal', $data));
 	}
 

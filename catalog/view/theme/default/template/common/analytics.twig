@@ -1,0 +1,22 @@
+<script>window.HYDRO_ANALYTICS = { mode: "{{ analytics.mode }}", ga4: "{{ analytics.ga4 }}", ads: "{{ analytics.ads }}", adsLabel: "{{ analytics.adsLabel }}" };</script>
+{% if analytics.mode == 'production' and analytics.gtm %}
+{# GTM: consent default — до контейнера; GA4 і Ads підключені всередині нього #}
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+if (localStorage.getItem('hydro_cookie_consent') === 'granted') gtag('consent', 'update', { analytics_storage: 'granted', ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted' });
+</script>
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','{{ analytics.gtm }}');</script>
+{% elseif analytics.mode == 'production' and analytics.ga4 %}
+<script async src="https://www.googletagmanager.com/gtag/js?id={{ analytics.ga4 }}"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+if (localStorage.getItem('hydro_cookie_consent') === 'granted') gtag('consent', 'update', { analytics_storage: 'granted', ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted' });
+gtag('js', new Date());
+gtag('config', '{{ analytics.ga4 }}');
+{% if analytics.ads %}gtag('config', '{{ analytics.ads }}');{% endif %}
+</script>
+{% endif %}

@@ -50,6 +50,7 @@ class ControllerExtensionPaymentWayforpay extends Controller {
 			'payment_wayforpay_status',
 			'payment_wayforpay_merchant',
 			'payment_wayforpay_secretkey',
+			'payment_wayforpay_pending_status_id',
 			'payment_wayforpay_order_status_id',
 			'payment_wayforpay_decline_status_id',
 			'payment_wayforpay_cancel_status_id',

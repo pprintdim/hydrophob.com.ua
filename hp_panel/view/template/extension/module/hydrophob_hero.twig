@@ -25,7 +25,8 @@
         <h3 class="panel-title"><i class="fa fa-pencil"></i> {{ text_edit }}</h3>
       </div>
       <div class="panel-body">
-        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-module" class="form-horizontal">
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-module" class="form-horizontal" data-hydro-tabs>
+          <div class="hydro-tab" data-tab-title="{{ tab_general|default('Основні') }}" data-tab-icon="fa-sliders">
 
           <ul class="nav nav-tabs hydro-tabs hydro-global-langs">
             {% for language in languages %}
@@ -57,23 +58,56 @@
               <p class="help-block">{{ help_video }}</p>
             </div>
           </div>
+          </div>
+
+          <div class="hydro-tab" data-tab-title="{{ tab_items|default('Слайди') }}" data-tab-icon="fa-list">
 
           <div class="form-group">
             <label class="col-sm-2 control-label">{{ entry_poster }}</label>
             <div class="col-sm-10">
-              <div class="hero-slides" id="hero-slides">
-                {% for slide in slides %}
-                <span class="media-tile hero-slide-tile">
+              <div class="hydro-rep">
+<div id="hero-slides" data-repeater data-prefix="module_hydrophob_hero_slides">
+{% for slide in slides %}
+<div class="hydro-rep__row" data-repeater-row>
+                  <div class="hydro-rep__head" data-repeater-toggle>
+                    <span class="hydro-rep__grip" data-repeater-grip title="{{ text_drag|default('Перетягніть, щоб змінити порядок') }}"><i class="fa fa-bars"></i></span>
+                    <i class="fa fa-chevron-down hydro-rep__chev"></i>
+                    <span class="hydro-rep__preview" data-repeater-preview>{{ loop.index }}</span>
+                    <button type="button" class="btn btn-danger btn-xs" data-repeater-remove title="{{ button_remove|default('Видалити') }}"><i class="fa fa-minus-circle"></i></button>
+                  </div>
+                  <div class="hydro-rep__body"><span class="media-tile hero-slide-tile">
                   <a href="" id="thumb-slide{{ loop.index0 }}" data-toggle="image" class="img-thumbnail"><img src="{{ slide.thumb_poster }}" alt="" data-placeholder="{{ placeholder }}" /></a>
-                  <input type="hidden" name="module_hydrophob_hero_slides[{{ loop.index0 }}][poster]" value="{{ slide.poster }}" id="input-slide{{ loop.index0 }}" />
+                  <input type="hidden" name="module_hydrophob_hero_slides[{{ loop.index0 }}][poster]" value="{{ slide.poster }}" id="input-slide{{ loop.index0 }}" data-preview />
                   <a href="" data-toggle="video" data-video-input="input-slide-video{{ loop.index0 }}" class="media-tile__play {% if slide.video %}media-tile__play--on{% else %}media-tile__play--off{% endif %}" title="{{ slide.video ?: 'Прикріпити відео' }}"><i class="fa fa-play"></i></a>
                   <button type="button" class="media-tile__clear-video"{% if not slide.video %} style="display:none;"{% endif %} title="Прибрати відео">&times;</button>
                   <input type="hidden" data-role="video" name="module_hydrophob_hero_slides[{{ loop.index0 }}][video]" value="{{ slide.video }}" id="input-slide-video{{ loop.index0 }}" />
-                  <button type="button" class="hero-slide-remove" title="Видалити слайд">&times;</button>
+                  
                 </span>
-                {% endfor %}
-                <button type="button" class="img-thumbnail hero-slide-add" id="hero-slide-add" title="Додати слайд"><i class="fa fa-plus"></i></button>
-              </div>
+                  </div>
+                </div>
+{% endfor %}
+</div>
+<button type="button" class="btn btn-primary hydro-rep__add" data-repeater-add><i class="fa fa-plus-circle"></i> {{ button_add|default(entry_add|default('Додати')) }}</button>
+<template data-repeater-template>
+<div class="hydro-rep__row is-open" data-repeater-row>
+                  <div class="hydro-rep__head" data-repeater-toggle>
+                    <span class="hydro-rep__grip" data-repeater-grip title="{{ text_drag|default('Перетягніть, щоб змінити порядок') }}"><i class="fa fa-bars"></i></span>
+                    <i class="fa fa-chevron-down hydro-rep__chev"></i>
+                    <span class="hydro-rep__preview" data-repeater-preview></span>
+                    <button type="button" class="btn btn-danger btn-xs" data-repeater-remove title="{{ button_remove|default('Видалити') }}"><i class="fa fa-minus-circle"></i></button>
+                  </div>
+                  <div class="hydro-rep__body"><span class="media-tile hero-slide-tile">
+                  <a href="" id="thumb-slide__index__" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" /></a>
+                  <input type="hidden" name="module_hydrophob_hero_slides[__index__][poster]" value="" id="input-slide__index__" data-preview />
+                  <a href="" data-toggle="video" data-video-input="input-slide-video__index__" class="media-tile__play media-tile__play--off" title="Прикріпити відео"><i class="fa fa-play"></i></a>
+                  <button type="button" class="media-tile__clear-video" style="display:none;" title="Прибрати відео">&times;</button>
+                  <input type="hidden" data-role="video" name="module_hydrophob_hero_slides[__index__][video]" value="" id="input-slide-video__index__" />
+                  
+                </span>
+                  </div>
+                </div>
+</template>
+</div>
               <p class="help-block">Перший слайд програється одразу; порядок = порядок тайлів. Постер згенерується сам з кадру відео, якщо не вибраний.</p>
               <style>
 .media-tile { display: inline-block; position: relative; }
@@ -88,6 +122,9 @@
               </style>
             </div>
           </div>
+          </div>
+
+          <div class="hydro-tab" data-tab-title="{{ tab_display|default('Показ') }}" data-tab-icon="fa-eye">
 
           <div class="form-group">
             <label class="col-sm-2 control-label" for="input-status">{{ entry_status }}</label>
@@ -98,8 +135,8 @@
               </select>
             </div>
           </div>
-
-        </form>
+          </div>
+</form>
       </div>
     </div>
   </div>
@@ -108,17 +145,6 @@
 <style>
 .hydro-card { background: linear-gradient(180deg, #fff 0%, #f8fbff 100%); border: 1px solid #dfe6f1; border-radius: 10px; margin-bottom: 14px; padding: 14px; }
 .hydro-card__title { color: #36506b; font-size: 12px; font-weight: 700; letter-spacing: .04em; margin-bottom: 9px; text-transform: uppercase; }
-.hydro-tabs { border-bottom: 0; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.hydro-tabs > li { float: none; margin: 0; }
-.hydro-tabs > li > a { background: #f7fafc; border: 1px solid #d9e4ef; border-radius: 999px; color: #4b627b; padding: 6px 10px; }
-.hydro-tabs > li.active > a, .hydro-tabs > li.active > a:hover, .hydro-tabs > li.active > a:focus { background: #e9f4ff; border-color: #acd1f1; color: #1f5d95; }
-.hydro-tab-content .form-control { border-color: #d7e3ef; border-radius: 10px; box-shadow: none; }
-.hydro-repeater { background: #f7f9fc; border: 1px solid #dfe6f1; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
-.hydro-repeater__head { align-items: center; display: flex; justify-content: space-between; margin-bottom: 10px; }
-.hydro-repeater__head h4 { margin: 0; }
-.hydro-row { background: #fff; border: 1px solid #e4eaf3; border-radius: 8px; margin-bottom: 8px; padding: 12px; }
-.hydro-row__head { align-items: center; display: flex; justify-content: space-between; margin-bottom: 8px; }
-.hydro-row__lang { color: #5f6f86; display: block; font-size: 11px; font-weight: 600; line-height: 1; margin-bottom: 4px; text-transform: uppercase; }
 .hydro-global-langs { margin-bottom: 16px; }
 </style>
 
@@ -186,30 +212,31 @@ $(document).on('click', 'a[data-toggle="video"]', function (e) {
 });
 //--></script>
 
-<style>
-.hero-slides { align-items: flex-start; display: flex; flex-wrap: wrap; gap: 12px; }
-.hero-slide-tile { position: relative; }
-.hero-slide-remove { background: #fff; border: 1px solid #e3b3b3; border-radius: 50%; color: #c66; cursor: pointer; font-size: 13px; height: 22px; left: -7px; line-height: 1; padding: 0; position: absolute; top: -7px; width: 22px; z-index: 3; }
-.hero-slide-add { align-items: center; color: #9fb2c4; display: inline-flex; font-size: 22px; height: 104px; justify-content: center; width: 104px; }
-</style>
-<script type="text/javascript"><!--
-var heroSlideNext = {{ slides|length }};
-document.getElementById('hero-slide-add').addEventListener('click', function () {
-  var i = heroSlideNext++;
-  var span = document.createElement('span');
-  span.className = 'media-tile hero-slide-tile';
-  span.innerHTML =
-    '<a href="" id="thumb-slide' + i + '" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" /></a>' +
-    '<input type="hidden" name="module_hydrophob_hero_slides[' + i + '][poster]" value="" id="input-slide' + i + '" />' +
-    '<a href="" data-toggle="video" data-video-input="input-slide-video' + i + '" class="media-tile__play media-tile__play--off" title="Прикріпити відео"><i class="fa fa-play"></i></a>' +
-    '<button type="button" class="media-tile__clear-video" style="display:none;" title="Прибрати відео">&times;</button>' +
-    '<input type="hidden" data-role="video" name="module_hydrophob_hero_slides[' + i + '][video]" value="" id="input-slide-video' + i + '" />' +
-    '<button type="button" class="hero-slide-remove" title="Видалити слайд">&times;</button>';
-  this.before(span);
-});
-document.getElementById('hero-slides').addEventListener('click', function (e) {
-  var btn = e.target.closest('.hero-slide-remove');
-  if (btn) btn.closest('.hero-slide-tile').remove();
-});
-//--></script>
+
+
+
+<script>
+// Унікальні цілі медіаменеджера незалежно від порядку та видалення рядків.
+(function () {
+  var mediaId = 0;
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a[data-toggle="image"], a[data-toggle="video"]');
+    if (!link || !link.closest('[data-repeater-row]')) return;
+    var box = link.closest('.hp-media-box, .media-tile, .delivery-icon-tile');
+    if (!box) return;
+    var image = box.querySelector('a[data-toggle="image"]');
+    var poster = box.querySelector('input[type="hidden"]:not([data-role="video"])');
+    var video = box.querySelector('input[data-role="video"]');
+    var play = box.querySelector('a[data-toggle="video"]');
+    var id = 'hydro-media-' + (++mediaId);
+    if (image) image.id = id + '-thumb';
+    if (poster) poster.id = id + '-poster';
+    if (video && play) {
+      video.id = id + '-video';
+      play.setAttribute('data-video-input', video.id);
+      $(play).data('video-input', video.id);
+    }
+  }, true);
+})();
+</script>
 {{ footer }}

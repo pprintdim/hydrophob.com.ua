@@ -25,47 +25,9 @@
         <h3 class="panel-title"><i class="fa fa-pencil"></i> {{ text_edit }}</h3>
       </div>
       <div class="panel-body">
-        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-module" class="form-horizontal">
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-module" class="form-horizontal" data-hydro-tabs>
+          <div class="hydro-tab" data-tab-title="{{ tab_general|default('Основні') }}" data-tab-icon="fa-sliders">
 
-          <ul class="nav nav-tabs hydro-tabs hydro-global-langs">
-            {% for language in languages %}
-            <li{% if loop.first %} class="active"{% endif %}><a href="#" data-lang="{{ language.language_id }}">{{ language.name }}</a></li>
-            {% endfor %}
-          </ul>
-
-          <div id="images-items">
-          {% for item in items %}
-          {% set idx = loop.index0 %}
-          <div class="hydro-card images-item hydro-row--collapsed">
-            <div class="hydro-row__toggle images-item-head">
-              <i class="fa fa-chevron-right hydro-row__chevron"></i>
-              <span class="hydro-card__title" style="margin:0;">{{ entry_item }} <span class="images-item-num">{{ loop.index }}</span></span>
-              <span class="hydro-row__preview">{{ item.alt[2] is defined ? item.alt[2] : '' }}</span>
-              <button type="button" class="btn btn-danger btn-xs images-item-remove" title="Видалити"><i class="fa fa-minus-circle"></i></button>
-            </div>
-            <div class="hydro-row__body images-item-line">
-              <span class="media-tile">
-                <a href="" id="thumb-item{{ idx }}" data-toggle="image" class="img-thumbnail"><img src="{{ item.thumb_tile }}" alt="" data-placeholder="{{ placeholder }}" style="width:64px;height:64px;object-fit:cover;" /></a>
-                <input type="hidden" name="module_hydrophob_images_block_items[{{ idx }}][tile]" value="{{ item.tile }}" id="input-item{{ idx }}" />
-                <a href="" data-toggle="video" data-video-input="input-item-video{{ idx }}" class="media-tile__play {% if item.video %}media-tile__play--on{% else %}media-tile__play--off{% endif %}" title="{{ item.video ?: 'Прикріпити відео (гратиме при скролі)' }}"><i class="fa fa-play"></i></a>
-                <button type="button" class="media-tile__clear-video"{% if not item.video %} style="display:none;"{% endif %} title="Прибрати відео">&times;</button>
-                <input type="hidden" data-role="video" name="module_hydrophob_images_block_items[{{ idx }}][video]" value="{{ item.video }}" id="input-item-video{{ idx }}" />
-              </span>
-              <div class="images-item-alt">
-                {% for language in languages %}
-                <div class="lang-field lang-field-{{ language.language_id }}"{% if not loop.first %} style="display:none;"{% endif %}>
-                  <input type="text" name="module_hydrophob_images_block_items[{{ idx }}][alt][{{ language.language_id }}]" value="{{ item.alt[language.language_id] is defined ? item.alt[language.language_id] : '' }}" placeholder="{{ entry_alt }}" class="form-control input-sm" />
-                </div>
-                {% endfor %}
-              </div>
-            </div>
-          </div>
-          {% endfor %}
-          </div>
-
-          <div class="form-group" style="margin:0 0 14px;">
-            <button type="button" id="images-item-add" class="btn btn-primary btn-sm"><i class="fa fa-plus-circle"></i> Додати плитку</button>
-          </div>
 
           <div class="hydro-card">
             <div class="hydro-card__title">{{ entry_logo }}</div>
@@ -74,6 +36,72 @@
             </a>
             <input type="hidden" name="module_hydrophob_images_block_logo" value="{{ logo }}" id="input-logo" />
           </div>
+          </div>
+
+          <div class="hydro-tab" data-tab-title="{{ tab_items|default('Галерея') }}" data-tab-icon="fa-list">
+
+          <div class="hydro-rep">
+<div class="hydro-tiles" id="images-items" data-repeater data-prefix="module_hydrophob_images_block_items">
+          {% for item in items %}
+          {% set idx = loop.index0 %}
+          <div class="hydro-tile" data-repeater-row title="{{ text_drag|default('Перетягніть, щоб змінити порядок') }}">
+                  <button type="button" class="hydro-tile__remove" data-repeater-remove title="{{ button_remove|default('Видалити') }}">&times;</button>
+                  <button type="button" class="hydro-tile__seo" data-tile-seo title="{{ text_seo|default('SEO зображення') }}"><i class="fa fa-pencil"></i></button>
+                  <a href="" id="thumb-item{{ idx }}" class="hydro-tile__frame" data-toggle="image" data-hydro-media>
+                    <img src="{{ item.thumb_tile }}" alt="" data-placeholder="{{ placeholder }}" />
+                    <span class="hydro-tile__play" data-media-play{% if not item.video %} hidden{% endif %}><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+                  </a>
+                  <input type="hidden" name="module_hydrophob_images_block_items[{{ idx }}][tile]" value="{{ item.tile }}" id="input-item{{ idx }}" data-media-image />
+                  <input type="hidden" data-role="video" data-media-video name="module_hydrophob_images_block_items[{{ idx }}][video]" value="{{ item.video }}" id="input-item-video{{ idx }}" />
+
+                  <div class="hydro-tile__actions">
+                    <a href="" data-toggle="video" data-video-input="input-item-video{{ idx }}" class="hydro-tile__action" title="{{ item.video ?: 'Прикріпити відео (гратиме при скролі)' }}"><i class="fa fa-film"></i></a>
+                    <button type="button" class="hydro-tile__action media-tile__clear-video" title="Прибрати відео"{% if not item.video %} style="display:none;"{% endif %}>&times;</button>
+                  </div>
+
+                  {% for language in languages %}
+                  <input type="hidden" name="module_hydrophob_images_block_items[{{ idx }}][alt][{{ language.language_id }}]" value="{{ item.alt[language.language_id] is defined ? item.alt[language.language_id] : '' }}" data-seo="alt" data-seo-lang="{{ language.language_id }}" />
+                  <input type="hidden" name="module_hydrophob_images_block_items[{{ idx }}][title][{{ language.language_id }}]" value="{{ item.title[language.language_id] is defined ? item.title[language.language_id] : '' }}" data-seo="title" data-seo-lang="{{ language.language_id }}" />
+                  <input type="hidden" name="module_hydrophob_images_block_items[{{ idx }}][description][{{ language.language_id }}]" value="{{ item.description[language.language_id] is defined ? item.description[language.language_id] : '' }}" data-seo="description" data-seo-lang="{{ language.language_id }}" />
+                  {% endfor %}
+                  <input type="hidden" name="module_hydrophob_images_block_items[{{ idx }}][second]" value="{{ item.second|default("") }}" data-seo-plain="second" placeholder="1" />
+                </div>
+          {% endfor %}
+
+          <button type="button" class="hydro-tiles__add" data-repeater-add>
+            <i class="fa fa-plus-circle"></i>
+            <span>{{ button_add|default('Додати') }}</span>
+          </button>
+        </div>
+
+        <template data-repeater-template>
+          <div class="hydro-tile" data-repeater-row title="{{ text_drag|default('Перетягніть, щоб змінити порядок') }}">
+                  <button type="button" class="hydro-tile__remove" data-repeater-remove title="{{ button_remove|default('Видалити') }}">&times;</button>
+                  <button type="button" class="hydro-tile__seo" data-tile-seo title="{{ text_seo|default('SEO зображення') }}"><i class="fa fa-pencil"></i></button>
+                  <a href="" id="thumb-item__index__" class="hydro-tile__frame" data-toggle="image" data-hydro-media>
+                    <img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" />
+                    <span class="hydro-tile__play" data-media-play hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+                  </a>
+                  <input type="hidden" name="module_hydrophob_images_block_items[__index__][tile]" value="" id="input-item__index__" data-media-image />
+                  <input type="hidden" data-role="video" data-media-video name="module_hydrophob_images_block_items[__index__][video]" value="" id="input-item-video__index__" />
+
+                  <div class="hydro-tile__actions">
+                    <a href="" data-toggle="video" data-video-input="input-item-video__index__" class="hydro-tile__action" title="Прикріпити відео (гратиме при скролі)"><i class="fa fa-film"></i></a>
+                    <button type="button" class="hydro-tile__action media-tile__clear-video" title="Прибрати відео" style="display:none;">&times;</button>
+                  </div>
+
+                  {% for language in languages %}
+                  <input type="hidden" name="module_hydrophob_images_block_items[__index__][alt][{{ language.language_id }}]" value="" data-seo="alt" data-seo-lang="{{ language.language_id }}" />
+                  <input type="hidden" name="module_hydrophob_images_block_items[__index__][title][{{ language.language_id }}]" value="" data-seo="title" data-seo-lang="{{ language.language_id }}" />
+                  <input type="hidden" name="module_hydrophob_images_block_items[__index__][description][{{ language.language_id }}]" value="" data-seo="description" data-seo-lang="{{ language.language_id }}" />
+                  {% endfor %}
+                  <input type="hidden" name="module_hydrophob_images_block_items[__index__][second]" value="" data-seo-plain="second" placeholder="1" />
+                </div>
+        </template>
+</div>
+          </div>
+
+          <div class="hydro-tab" data-tab-title="{{ tab_display|default('Показ') }}" data-tab-icon="fa-eye">
 
           <div class="form-group">
             <label class="col-sm-2 control-label" for="input-status">{{ entry_status }}</label>
@@ -84,8 +112,8 @@
               </select>
             </div>
           </div>
-
-        </form>
+          </div>
+</form>
       </div>
     </div>
   </div>
@@ -94,87 +122,27 @@
 <style>
 .hydro-card { background: linear-gradient(180deg, #fff 0%, #f8fbff 100%); border: 1px solid #dfe6f1; border-radius: 10px; margin-bottom: 14px; padding: 14px; }
 .hydro-card__title { color: #36506b; font-size: 12px; font-weight: 700; letter-spacing: .04em; margin-bottom: 9px; text-transform: uppercase; }
-.hydro-tabs { border-bottom: 0; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.hydro-tabs > li { float: none; margin: 0; }
-.hydro-tabs > li > a { background: #f7fafc; border: 1px solid #d9e4ef; border-radius: 999px; color: #4b627b; padding: 6px 10px; }
-.hydro-tabs > li.active > a, .hydro-tabs > li.active > a:hover, .hydro-tabs > li.active > a:focus { background: #e9f4ff; border-color: #acd1f1; color: #1f5d95; }
-.hydro-tab-content .form-control { border-color: #d7e3ef; border-radius: 10px; box-shadow: none; }
-.hydro-global-langs { margin-bottom: 16px; }
 </style>
 
 
 <script type="text/javascript"><!--
-var imagesLangs = [{% for language in languages %}{id: {{ language.language_id }}, name: '{{ language.name|escape('js') }}'}{% if not loop.last %},{% endif %}{% endfor %}];
-var imagesActiveLang = String(imagesLangs.length ? imagesLangs[0].id : '');
+// мови й підписи для вікна SEO на плитці (hydro-tile-seo.js)
+window.hydroSeoLangs = [{% for language in languages %}{id: {{ language.language_id }}, name: '{{ language.name|escape('js') }}'}{% if not loop.last %}, {% endif %}{% endfor %}];
+window.hydroSeoLabels = {
+  heading: '{{ text_seo|default('SEO зображення')|escape('js') }}',
+  save: '{{ button_save|escape('js') }}',
+  cancel: '{{ button_cancel|escape('js') }}'
+};
 
-// Глобальний перемикач мов: показує поля лише активної мови у ВСІЙ формі (включно з новими рядами)
-document.querySelectorAll('.hydro-global-langs a[data-lang]').forEach(function (a) {
-  a.addEventListener('click', function (e) {
-    e.preventDefault();
-    imagesActiveLang = this.dataset.lang;
-    document.querySelectorAll('.hydro-global-langs li').forEach(function (li) { li.classList.remove('active'); });
-    this.parentNode.classList.add('active');
-    document.querySelectorAll('.lang-field').forEach(function (el) {
-      el.style.display = el.classList.contains('lang-field-' + imagesActiveLang) ? '' : 'none';
-    });
-  });
-});
 
-// Репітер плиток: додавання нового ряду (порожні поля) і видалення; name-індекси
-// перенумеровуються при сабміті не потрібно — PHP приймає будь-які ключі, головне унікальність.
-var imagesRowIndex = {{ items|length }};
-document.getElementById('images-item-add').addEventListener('click', function () {
-  var wrap = document.getElementById('images-items');
-  var idx = imagesRowIndex++;
-  var card = document.createElement('div');
-  card.className = 'hydro-card images-item';
-  var fields = '';
-  imagesLangs.forEach(function (l) {
-    var vis = String(l.id) === imagesActiveLang ? '' : ' style="display:none;"';
-    fields += '<div class="lang-field lang-field-' + l.id + '"' + vis + '>' +
-      '<input type="text" name="module_hydrophob_images_block_items[' + idx + '][alt][' + l.id + ']" value="" placeholder="{{ entry_alt|escape('js') }}" class="form-control input-sm" /></div>';
-  });
-  card.innerHTML =
-    '<div class="hydro-row__toggle images-item-head"><i class="fa fa-chevron-down hydro-row__chevron"></i><span class="hydro-card__title" style="margin:0;">{{ entry_item|escape('js') }} <span class="images-item-num"></span></span><span class="hydro-row__preview"></span><button type="button" class="btn btn-danger btn-xs images-item-remove"><i class="fa fa-minus-circle"></i></button></div>' +
-    '<div class="hydro-row__body images-item-line">' +
-    '<span class="media-tile">' +
-    '<a href="" id="thumb-item' + idx + '" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" style="width:64px;height:64px;object-fit:cover;" /></a>' +
-    '<input type="hidden" name="module_hydrophob_images_block_items[' + idx + '][tile]" value="" id="input-item' + idx + '" />' +
-    '<a href="" data-toggle="video" data-video-input="input-item-video' + idx + '" class="media-tile__play media-tile__play--off" title="Прикріпити відео"><i class="fa fa-play"></i></a>' +
-    '<button type="button" class="media-tile__clear-video" style="display:none;">&times;</button>' +
-    '<input type="hidden" data-role="video" name="module_hydrophob_images_block_items[' + idx + '][video]" value="" id="input-item-video' + idx + '" /></span>' +
-    '<div class="images-item-alt">' + fields + '</div></div>';
-  wrap.appendChild(card);
-  renumberImages();
-});
-document.getElementById('images-items').addEventListener('click', function (e) {
-  if (e.target.closest('.images-item-remove') || e.target.closest('a[data-toggle]')) return;
-  var head = e.target.closest('.hydro-row__toggle');
-  if (head) head.closest('.images-item').classList.toggle('hydro-row--collapsed');
-});
-
-document.getElementById('images-items').addEventListener('click', function (e) {
-  var btn = e.target.closest('.images-item-remove');
-  if (btn) { btn.closest('.images-item').remove(); renumberImages(); }
-});
-function renumberImages() {
-  document.querySelectorAll('#images-items .images-item-num').forEach(function (el, i) { el.textContent = i + 1; });
-}
 //--></script>
 
 
 <style>
-.images-item { padding: 10px 12px; }
-.images-item .hydro-row__body.images-item-line { align-items: center; display: flex; gap: 12px; padding-top: 10px; }
-.images-item .images-item-alt { flex: 1; min-width: 0; }
-.images-item .media-tile__play--off { bottom: 4px; height: 20px; right: 4px; width: 20px; font-size: 11px; }
-.images-item .media-tile__play--on { bottom: 4px; height: 22px; right: 4px; width: 22px; font-size: 12px; }
-.images-item .hydro-row__toggle { align-items: center; cursor: pointer; display: flex; gap: 10px; user-select: none; }
-.images-item .images-item-remove { margin-left: auto; }
-.images-item .hydro-row__chevron { color: #7f96ad; font-size: 12px; transition: transform .18s ease; }
-.images-item:not(.hydro-row--collapsed) .hydro-row__chevron { transform: rotate(90deg); }
-.images-item .hydro-row__preview { color: #8fa2b5; flex: 1; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.images-item.hydro-row--collapsed .hydro-row__body { display: none; }
+.images-item-line { padding: 10px 12px; }
+.images-item-line .images-item-alt { flex: 1; min-width: 0; }
+.images-item-line .media-tile__play--off { bottom: 4px; height: 20px; right: 4px; width: 20px; font-size: 11px; }
+.images-item-line .media-tile__play--on { bottom: 4px; height: 22px; right: 4px; width: 22px; font-size: 12px; }
 </style>
 
 <style>
@@ -220,4 +188,29 @@ $(document).on('click', 'a[data-toggle="video"]', function (e) {
   });
 });
 //--></script>
+
+<script>
+// Унікальні цілі медіаменеджера незалежно від порядку та видалення рядків.
+(function () {
+  var mediaId = 0;
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a[data-toggle="image"], a[data-toggle="video"]');
+    if (!link || !link.closest('[data-repeater-row]')) return;
+    var box = link.closest('.hp-media-box, .media-tile, .delivery-icon-tile');
+    if (!box) return;
+    var image = box.querySelector('a[data-toggle="image"]');
+    var poster = box.querySelector('input[type="hidden"]:not([data-role="video"])');
+    var video = box.querySelector('input[data-role="video"]');
+    var play = box.querySelector('a[data-toggle="video"]');
+    var id = 'hydro-media-' + (++mediaId);
+    if (image) image.id = id + '-thumb';
+    if (poster) poster.id = id + '-poster';
+    if (video && play) {
+      video.id = id + '-video';
+      play.setAttribute('data-video-input', video.id);
+      $(play).data('video-input', video.id);
+    }
+  }, true);
+})();
+</script>
 {{ footer }}

@@ -78,20 +78,30 @@ class ControllerExtensionPaymentWayforpay extends Controller {
 
 		$order_info = $this->model_checkout_order->getOrder($order_id);
 
-		if (!$order_info || $this->isOrderPaid($order_id)) {
+		$ts = (string)$transactionStatus;
+
+		// повернення приходить уже по оплаченому замовленню — його пропускати
+		// не можна, на відміну від решти невдалих статусів
+		$refund = stripos($ts, 'Refunded') !== false || stripos($ts, 'Voided') !== false;
+
+		if (!$order_info || (!$refund && $this->isOrderPaid($order_id))) {
 			return;
 		}
 
-		$ts = (string)$transactionStatus;
-
-		// Intermediate statuses — leave the order as is
-		if (stripos($ts, 'Pending') !== false || stripos($ts, 'InProcessing') !== false) {
-			return;
+		// проміжні статуси нічого не вирішують — замовлення чекає далі
+		foreach (array('Pending', 'InProcessing', 'WaitingAuthComplete', 'Created') as $wait) {
+			if (stripos($ts, $wait) !== false) {
+				return;
+			}
 		}
 
 		if (stripos($ts, 'Declined') !== false) {
 			$status = (int)$this->config->get('payment_wayforpay_decline_status_id');
 			$message = 'WayForPay: відхилено (' . $ts . ($reasonCode !== '' ? ', reason ' . $reasonCode : '') . ')';
+		} elseif (stripos($ts, 'Refunded') !== false || stripos($ts, 'Voided') !== false) {
+			// гроші повернули вже після оплати — це теж кінцевий стан
+			$status = (int)$this->config->get('payment_wayforpay_cancel_status_id');
+			$message = 'WayForPay: повернення (' . $ts . ')';
 		} else {
 			$status = (int)$this->config->get('payment_wayforpay_cancel_status_id');
 			$message = 'WayForPay: скасовано (' . ($ts !== '' ? $ts : 'Expired/Cancelled') . ')';
@@ -189,6 +199,19 @@ class ControllerExtensionPaymentWayforpay extends Controller {
 		return $fields;
 	}
 
+	/**
+	 * Готова форма оплати окремою відповіддю.
+	 *
+	 * Чекаут оформлює замовлення ajax-ом і не перезавантажує сторінку, тому
+	 * йому потрібна сама форма WayForPay: він вставляє її в документ і
+	 * сабмітить, і браузер іде на платіжку. index() для цього не годиться —
+	 * його викликає лише шар оплати всередині сторінки.
+	 */
+	public function pay() {
+		$this->response->addHeader('Content-Type: text/html; charset=utf-8');
+		$this->response->setOutput($this->index());
+	}
+
 	public function confirm() {
 		if (($this->session->data['payment_method']['code'] ?? '') == 'wayforpay') {
 			$this->load->model('checkout/order');
@@ -196,11 +219,17 @@ class ControllerExtensionPaymentWayforpay extends Controller {
 			$order_id = (int)$this->session->data['order_id'];
 			$order_info = $this->model_checkout_order->getOrder($order_id);
 
+			// До оплати замовлення НЕ отримує жодного статусу: воно лишається
+			// «незавершеним» (order_status_id = 0) і не потрапляє в список
+			// замовлень. Статус зʼявиться лише з відповіді платіжки:
+			// оплачено -> payment_wayforpay_order_status_id, відхилено/скасовано
+			// -> decline/cancel. Проміжний статус робив вигляд, ніби замовлення
+			// вже прийняте, хоча гроші ще не проходили.
 			if ($order_info && $order_info['order_status_id'] == 0) {
-				$pending_status = (int)$this->config->get('config_order_status_id');
+				$pending_status = (int)$this->config->get('payment_wayforpay_pending_status_id');
 
 				if ($pending_status) {
-					$this->model_checkout_order->addOrderHistory($order_id, $pending_status, 'WayForPay pending', false);
+					$this->model_checkout_order->addOrderHistory($order_id, $pending_status, 'WayForPay: очікує оплати', false);
 				}
 			}
 		}
@@ -236,13 +265,15 @@ class ControllerExtensionPaymentWayforpay extends Controller {
 				$this->markOrderFailed($order_id, $post['transactionStatus'] ?? '', $post['reasonCode'] ?? '');
 			}
 
+			// на ленді окремих сторінок payment_retry/failure нема — повертаємо
+			// покупця в чекаут із міткою, за якою показується пояснення
+			$state = stripos((string)($post['transactionStatus'] ?? ''), 'Declined') !== false ? 'declined' : 'cancelled';
+
 			if ($order_id) {
 				$this->session->data['order_id'] = $order_id;
-
-				$this->response->redirect($this->url->link('checkout/payment_retry', $this->getPaymentReturnArgs($order_id), true));
-			} else {
-				$this->response->redirect($this->url->link('checkout/failure'));
 			}
+
+			$this->response->redirect($this->url->link('checkout/hydro_checkout', 'payment=' . $state, true));
 		}
 	}
 

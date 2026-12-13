@@ -67,6 +67,10 @@ class ControllerDesignSeo extends Controller {
 		}
 
 		$data['ga4_id'] = (string)$this->config->get('config_analytics_ga4');
+		// тег Ads, мітка конверсії покупки і контейнер GTM — ті самі ключі, що читають home.php / hydro_success.php
+		$data['ads_id'] = (string)$this->config->get('config_analytics_ads');
+		$data['ads_label'] = (string)$this->config->get('config_analytics_ads_label');
+		$data['gtm_id'] = (string)$this->config->get('config_analytics_gtm');
 
 		$data['header'] = $this->load->controller('common/header');
 		$data['column_left'] = $this->load->controller('common/column_left');
@@ -115,6 +119,9 @@ class ControllerDesignSeo extends Controller {
 		// аналітика -> oc_setting (по-опенкартівськи); режим на фронті сам: є ID — production
 		$this->load->model('setting/setting');
 		$this->model_setting_setting->editSettingValue('config', 'config_analytics_ga4', trim((string)($post['ga4_id'] ?? '')));
+		$this->model_setting_setting->editSettingValue('config', 'config_analytics_ads', trim((string)($post['ads_id'] ?? '')));
+		$this->model_setting_setting->editSettingValue('config', 'config_analytics_ads_label', trim((string)($post['ads_label'] ?? '')));
+		$this->model_setting_setting->editSettingValue('config', 'config_analytics_gtm', trim((string)($post['gtm_id'] ?? '')));
 	}
 
 	private function seoFile() {

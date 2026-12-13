@@ -146,6 +146,8 @@ class ControllerCommonHome extends Controller {
 			'ads'      => trim((string)$this->config->get('config_analytics_ads')),
 			'adsLabel' => trim((string)$this->config->get('config_analytics_ads_label')),
 		);
+		// спільний <head>-сніпет GA4/Ads/Consent Mode (той самий, що на чекауті й успіху)
+		$data['analytics_head'] = $this->load->controller('common/analytics');
 		// версія = найсвіжіший із css/js теми, щоб правка будь-якого з них скидала кеш браузера
 		$theme = DIR_APPLICATION . '../catalog/view/theme/default/';
 		$data['asset_version'] = (string)max(1, (int)@filemtime($theme . 'stylesheet/hydrophob.css'), (int)@filemtime($theme . 'javascript/hydrophob.js'), (int)@filemtime($theme . 'javascript/hydrophob-checkout.js'));
@@ -423,6 +425,19 @@ class ControllerCommonHome extends Controller {
 				'reviewCount' => $rating['count'] ?? '1',
 				'bestRating' => $rating['best'] ?? '5',
 			);
+		}
+		// контакти для Google (раніше жили окремим дубльованим Organization у шаблоні)
+		$orgEmail = (string)($this->config->get('config_hydro_email') ?: ($org['email'] ?? ''));
+		$orgPhone = (string)($this->config->get('config_telephone') ?: ($org['telephone'] ?? ''));
+		if ($orgPhone !== '' || $orgEmail !== '') {
+			$contactPoint = array('@type' => 'ContactPoint', 'contactType' => 'customer service', 'areaServed' => 'UA', 'availableLanguage' => array('uk', 'ru'));
+			if ($orgPhone !== '') {
+				$contactPoint['telephone'] = preg_replace('/[^\d+]/', '', $orgPhone);
+			}
+			if ($orgEmail !== '') {
+				$contactPoint['email'] = $orgEmail;
+			}
+			$organization['contactPoint'] = array($contactPoint);
 		}
 		$socials = array_filter(array($this->config->get('config_hydro_tiktok'), $this->config->get('config_hydro_telegram')));
 		if ($socials) {

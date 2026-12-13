@@ -25,6 +25,8 @@ class ControllerExtensionModuleHydrophobContacts extends Controller {
 		$data['email']    = $this->configOr('config_hydro_email', 'hydrophob@ukr.net');
 		$data['tiktok']   = $this->configOr('config_hydro_tiktok', 'https://www.tiktok.com/@hydrophob.ua');
 		$data['telegram'] = $this->configOr('config_hydro_telegram', 'https://t.me/Hydrophob1');
+		// YouTube-канал бренду; config_social_youtube — перевизначення з налаштувань
+		$data['youtube']  = $this->configOr('config_social_youtube', 'https://www.youtube.com/@hydrophobua');
 		$data['viber']    = $this->configOr('config_hydro_viber', '+380731081212');
 
 		$geocode = (string)$this->config->get('config_geocode');

@@ -35,6 +35,7 @@ $_['action_pre_action']  = array(
 	'startup/error',
 	'startup/event',
 	'startup/maintenance',
+	'startup/theme_settings',
 	'startup/seo_url'
 );
 
@@ -49,6 +50,9 @@ $_['action_event'] = array(
 	'view/*/before' => array(
 		500  => 'event/theme',
 		998  => 'event/language',
+	),
+	'view/*/after' => array(
+		'event/video_mobile'
 	),
 	'language/*/after' => array(
 		'event/translation'

@@ -103,11 +103,13 @@ class ControllerExtensionModuleHydrophobInfoBlock extends Controller {
 		}
 
 
-		// перевірка обовʼязкових укр (дефолтна мова) полів
+		// У рядку вибирається лише товар — категорія показується в його назві
+		// і на фронті береться з самого товару. Стара вимога category_id
+		// лишалась від попередньої форми і робила модуль незбережуваним.
 		if (!empty($this->request->post['module_hydrophob_info_block_rows']) && is_array($this->request->post['module_hydrophob_info_block_rows'])) {
 			foreach ($this->request->post['module_hydrophob_info_block_rows'] as $row) {
-				if (empty($row['category_id']) || empty($row['product_id'])) {
-					$this->error['warning'] = 'У кожному рядку виберіть категорію і товар.';
+				if (empty($row['product_id'])) {
+					$this->error['warning'] = 'У кожному рядку виберіть товар.';
 				}
 			}
 		}

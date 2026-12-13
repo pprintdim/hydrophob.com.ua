@@ -15,3 +15,6 @@ $_['entry_logo']       = 'Watermark logo (shared across images)';
 
 // Error
 $_['error_permission'] = 'Warning: You do not have permission to modify Hydrophob — Image gallery block module!';
+
+// SEO плитки (вікно за олівцем)
+$_['text_seo'] = 'SEO зображення';

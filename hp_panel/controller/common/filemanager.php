@@ -46,6 +46,12 @@ class ControllerCommonFileManager extends Controller {
 				$directories = array();
 			}
 
+			// службові теки кешу (кадри постерів, мобільні копії відео) у
+			// медіатеці не показуємо: їх ніхто не вибирає руками
+			$directories = array_values(array_filter($directories, function ($path) {
+				return !in_array(basename($path), array('video-posters', 'video-mobile'));
+			}));
+
 			// Get files
 			if ($filter_type === 'video') {
 				$files = glob($directory . '/' . $filter_name . '*.{mp4,MP4}', GLOB_BRACE);
@@ -62,17 +68,32 @@ class ControllerCommonFileManager extends Controller {
 			}
 		}
 
-		// Merge directories and files
+		// теки завжди першими; файли — новіші вгорі (після завантаження видно одразу),
+		// за потреби перемикається на сортування за назвою
+		$sort = (isset($this->request->get['sort']) && $this->request->get['sort'] == 'name') ? 'name' : 'date';
+
+		sort($directories);
+
+		if ($sort == 'name') {
+			sort($files);
+		} else {
+			usort($files, function ($a, $b) {
+				return filemtime($b) - filemtime($a);
+			});
+		}
+
+		$data['sort'] = $sort;
+
 		$images = array_merge($directories, $files);
 
 		// Get total number of files and directories
 		$image_total = count($images);
 
 		// Split the array based on current page number and max number of items per page of 10
-		$images = array_splice($images, ($page - 1) * 16, 16);
+		$images = array_splice($images, ($page - 1) * 24, 24);
 
 		foreach ($images as $image) {
-			$name = str_split(basename($image), 14);
+			$name = array(basename($image));
 
 			if (is_dir($image)) {
 				$url = '';
@@ -99,8 +120,21 @@ class ControllerCommonFileManager extends Controller {
 			} elseif (is_file($image)) {
 				$ext = strtolower(pathinfo($image, PATHINFO_EXTENSION));
 
+				// розмір і розміри кадру — видно, що саме береш, без відкриття файлу
+				$bytes = (int)@filesize($image);
+				$meta = $bytes >= 1048576 ? round($bytes / 1048576, 1) . ' МБ' : ($bytes ? max(1, (int)round($bytes / 1024)) . ' КБ' : '');
+
+				if (!in_array($ext, array('mp4', 'pdf', 'doc', 'docx'))) {
+					$size = @getimagesize($image);
+
+					if ($size) {
+						$meta = $size[0] . '×' . $size[1] . ($meta ? ' · ' . $meta : '');
+					}
+				}
+
 				if ($ext === 'mp4') {
 					$data['images'][] = array(
+						'meta'  => $meta,
 						'thumb' => '',
 						'name'  => implode(' ', $name),
 						'type'  => 'video',
@@ -109,6 +143,7 @@ class ControllerCommonFileManager extends Controller {
 					);
 				} elseif (in_array($ext, array('pdf', 'doc', 'docx'))) {
 					$data['images'][] = array(
+						'meta'  => $meta,
 						'thumb' => '',
 						'name'  => implode(' ', $name),
 						'type'  => 'document',
@@ -117,6 +152,7 @@ class ControllerCommonFileManager extends Controller {
 					);
 				} else {
 					$data['images'][] = array(
+						'meta'  => $meta,
 						'thumb' => $this->model_tool_image->resize(utf8_substr($image, utf8_strlen(DIR_IMAGE)), 100, 100),
 						'name'  => implode(' ', $name),
 						'type'  => 'image',
@@ -216,13 +252,60 @@ class ControllerCommonFileManager extends Controller {
 			$url .= '&thumb=' . $this->request->get['thumb'];
 		}
 
+		if (isset($this->request->get['sort'])) {
+			$url .= '&sort=' . $this->request->get['sort'];
+		}
+
 		$pagination = new Pagination();
 		$pagination->total = $image_total;
 		$pagination->page = $page;
-		$pagination->limit = 16;
+		$pagination->limit = 24;
 		$pagination->url = $this->url->link('common/filemanager', 'user_token=' . $this->session->data['user_token'] . $url . $ft_param . '&page={page}', true);
 
 		$data['pagination'] = $pagination->render();
+
+				// шлях теками: кожен сегмент клікабельний
+		$keep = '';
+
+		if (isset($this->request->get['target'])) {
+			$keep .= '&target=' . $this->request->get['target'];
+		}
+
+		if (isset($this->request->get['thumb'])) {
+			$keep .= '&thumb=' . $this->request->get['thumb'];
+		}
+
+		if (isset($this->request->get['filter_type'])) {
+			$keep .= '&filter_type=' . $this->request->get['filter_type'];
+		}
+
+		$data['crumbs'] = array();
+		$data['crumbs'][] = array(
+			'name' => '',
+			'href' => $this->url->link('common/filemanager', 'user_token=' . $this->session->data['user_token'] . $keep, true)
+		);
+
+		if (!empty($this->request->get['directory'])) {
+			$path = '';
+
+			foreach (explode('/', trim(html_entity_decode($this->request->get['directory'], ENT_QUOTES, 'UTF-8'), '/')) as $part) {
+				if ($part === '') {
+					continue;
+				}
+
+				$path = $path === '' ? $part : $path . '/' . $part;
+
+				$data['crumbs'][] = array(
+					'name' => $part,
+					'href' => $this->url->link('common/filemanager', 'user_token=' . $this->session->data['user_token'] . '&directory=' . urlencode($path) . $keep, true)
+				);
+			}
+		}
+
+		$dir_keep = (!empty($this->request->get['directory']) ? '&directory=' . urlencode(html_entity_decode($this->request->get['directory'], ENT_QUOTES, 'UTF-8')) : '') . $keep;
+
+		$data['sort_date'] = $this->url->link('common/filemanager', 'user_token=' . $this->session->data['user_token'] . $dir_keep . '&sort=date', true);
+		$data['sort_name'] = $this->url->link('common/filemanager', 'user_token=' . $this->session->data['user_token'] . $dir_keep . '&sort=name', true);
 
 		$this->response->setOutput($this->load->view('common/filemanager', $data));
 	}

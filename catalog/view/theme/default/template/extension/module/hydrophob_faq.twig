@@ -5,8 +5,8 @@
             <div class="faq__block">
 {% for item in items %}
                 <div class="faq__item">
-                    <h3 class="faq__item-title" data-i18n="faq.q{{ loop.index }}">{{ item.question }}</h3>
-                    <p class="faq__item__descr" data-i18n="faq.a{{ loop.index }}">{{ item.answer }}</p>
+                    <h3 class="faq__item-title" role="button" tabindex="0" aria-expanded="false" aria-controls="faq-panel-{{ loop.index }}" data-i18n="faq.q{{ loop.index }}">{{ item.question }}</h3>
+                    <p class="faq__item__descr" id="faq-panel-{{ loop.index }}" data-i18n="faq.a{{ loop.index }}">{{ item.answer }}</p>
                 </div>
 {% endfor %}
             </div>

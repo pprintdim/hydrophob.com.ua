@@ -45,9 +45,13 @@ class ControllerExtensionModuleHydrophobImagesBlock extends Controller {
 		foreach ($items as $i => $item) {
 			$tile = $item['tile'] ?? '';
 			$data['items'][$i] = array(
-				'tile'       => $tile,
-				'thumb_tile' => $tile ? $this->model_tool_image->resize($tile, 160, 120) : $data['placeholder'],
-				'alt'        => $item['alt'] ?? array(),
+				'tile'        => $tile,
+				'thumb_tile'  => $tile ? $this->model_tool_image->resize($tile, 160, 120) : $data['placeholder'],
+				'video'       => $item['video'] ?? '',
+				'alt'         => $item['alt'] ?? array(),
+				'title'       => $item['title'] ?? array(),
+				'description' => $item['description'] ?? array(),
+				'second'      => $item['second'] ?? '',
 			);
 		}
 

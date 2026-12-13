@@ -25,7 +25,8 @@
         <h3 class="panel-title"><i class="fa fa-pencil"></i> {{ text_edit }}</h3>
       </div>
       <div class="panel-body">
-        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-module" class="form-horizontal">
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-module" class="form-horizontal" data-hydro-tabs>
+          <div class="hydro-tab" data-tab-title="{{ tab_general|default('Основні') }}" data-tab-icon="fa-sliders">
 
           <div class="hydro-card">
             <div class="hydro-card__title">{{ entry_title_html }}</div>
@@ -37,43 +38,70 @@
             <div class="tab-content hydro-tab-content">
               {% for language in languages %}
               <div class="tab-pane{% if loop.first %} active{% endif %}" id="faq-title{{ language.language_id }}">
-                <input type="text" name="module_hydrophob_faq_title_html[{{ language.language_id }}]" value="{{ title_html[language.language_id] is defined ? title_html[language.language_id] : '' }}" class="form-control" />
+                <input type="text" name="module_hydrophob_faq_title_html[{{ language.language_id }}]" value="{{ title_html[language.language_id] is defined ? title_html[language.language_id] : '' }}" class="form-control" placeholder="{{ entry_title_html }}" />
               </div>
               {% endfor %}
             </div>
           </div>
+          </div>
 
-          <div class="hydro-repeater">
-            <div class="hydro-repeater__head">
+          <div class="hydro-tab" data-tab-title="{{ tab_items|default('Питання') }}" data-tab-icon="fa-list">
+
+          <div class="hydro-rep">
+            <div class="hydro-rep__title">
               <h4>{{ entry_items }}</h4>
               <ul class="nav nav-tabs hydro-tabs faq-global-langs" style="margin:0;">
                 {% for language in languages %}
                 <li{% if loop.first %} class="active"{% endif %}><a href="#" data-faq-lang="{{ language.language_id }}">{{ language.name }}</a></li>
                 {% endfor %}
               </ul>
-              <button type="button" id="btn-add-faq" class="btn btn-primary btn-sm"><i class="fa fa-plus-circle"></i> {{ entry_add }}</button>
+              
             </div>
-            <div id="faq-body">
+            <div id="faq-body" data-repeater data-prefix="module_hydrophob_faq_items">
               {% for i, item in items %}
-              <div class="hydro-row hydro-row--collapsed" id="faq-row{{ i }}">
-                <div class="hydro-row__head hydro-row__toggle">
-                  <i class="fa fa-chevron-right hydro-row__chevron"></i>
-                  <strong>{{ entry_item }} {{ i + 1 }}</strong>
-                  <span class="hydro-row__preview">{{ item.question[2] is defined ? item.question[2] : '' }}</span>
-                  <button type="button" class="btn btn-danger btn-sm btn-remove-faq"><i class="fa fa-minus-circle"></i></button>
-                </div>
-                <div class="hydro-row__body">
+              <div class="hydro-rep__row" data-repeater-row>
+                  <div class="hydro-rep__head" data-repeater-toggle>
+                    <span class="hydro-rep__grip" data-repeater-grip title="{{ text_drag|default('Перетягніть, щоб змінити порядок') }}"><i class="fa fa-bars"></i></span>
+                    <i class="fa fa-chevron-down hydro-rep__chev"></i>
+                    <span class="hydro-rep__preview" data-repeater-preview>{{ loop.index }}</span>
+                    <button type="button" class="btn btn-danger btn-xs" data-repeater-remove title="{{ button_remove|default('Видалити') }}"><i class="fa fa-minus-circle"></i></button>
+                  </div>
+                  <div class="hydro-rep__body">
                   {% for language in languages %}
                   <div class="faq-lang faq-lang-{{ language.language_id }}"{% if not loop.first %} style="display:none;"{% endif %}>
-                    <input type="text" name="module_hydrophob_faq_items[{{ i }}][question][{{ language.language_id }}]" value="{{ item.question[language.language_id] is defined ? item.question[language.language_id] : '' }}" placeholder="{{ entry_question }}" class="form-control faq-question" style="margin-bottom:6px;" />
+                    <input type="text" name="module_hydrophob_faq_items[{{ i }}][question][{{ language.language_id }}]" value="{{ item.question[language.language_id] is defined ? item.question[language.language_id] : '' }}" placeholder="{{ entry_question }}" class="form-control faq-question" style="margin-bottom:6px;"{% if language.code == 'uk-ua' %} data-preview{% endif %} />
                     <textarea name="module_hydrophob_faq_items[{{ i }}][answer][{{ language.language_id }}]" rows="3" placeholder="{{ entry_answer }}" class="form-control">{{ item.answer[language.language_id] is defined ? item.answer[language.language_id] : '' }}</textarea>
                   </div>
                   {% endfor %}
+                
+                  </div>
                 </div>
-              </div>
               {% endfor %}
             </div>
+<button type="button" class="btn btn-primary hydro-rep__add" data-repeater-add><i class="fa fa-plus-circle"></i> {{ button_add|default(entry_add|default('Додати')) }}</button>
+<template data-repeater-template>
+<div class="hydro-rep__row is-open" data-repeater-row>
+                  <div class="hydro-rep__head" data-repeater-toggle>
+                    <span class="hydro-rep__grip" data-repeater-grip title="{{ text_drag|default('Перетягніть, щоб змінити порядок') }}"><i class="fa fa-bars"></i></span>
+                    <i class="fa fa-chevron-down hydro-rep__chev"></i>
+                    <span class="hydro-rep__preview" data-repeater-preview></span>
+                    <button type="button" class="btn btn-danger btn-xs" data-repeater-remove title="{{ button_remove|default('Видалити') }}"><i class="fa fa-minus-circle"></i></button>
+                  </div>
+                  <div class="hydro-rep__body">
+                  {% for language in languages %}
+                  <div class="faq-lang faq-lang-{{ language.language_id }}"{% if not loop.first %} style="display:none;"{% endif %}>
+                    <input type="text" name="module_hydrophob_faq_items[__index__][question][{{ language.language_id }}]" value="" placeholder="{{ entry_question }}" class="form-control faq-question" style="margin-bottom:6px;"{% if language.code == 'uk-ua' %} data-preview{% endif %} />
+                    <textarea name="module_hydrophob_faq_items[__index__][answer][{{ language.language_id }}]" rows="3" placeholder="{{ entry_answer }}" class="form-control"></textarea>
+                  </div>
+                  {% endfor %}
+                
+                  </div>
+                </div>
+</template>
           </div>
+          </div>
+
+          <div class="hydro-tab" data-tab-title="{{ tab_display|default('Показ') }}" data-tab-icon="fa-eye">
 
           <div class="form-group">
             <label class="col-sm-2 control-label" for="input-status">{{ entry_status }}</label>
@@ -84,15 +112,14 @@
               </select>
             </div>
           </div>
-
-        </form>
+          </div>
+</form>
       </div>
     </div>
   </div>
 </div>
 
 <script>
-var faqRowIndex = {{ next_index }};
 var faqLangs = [
 {% for language in languages %}
   { id: {{ language.language_id }}, name: '{{ language.name|escape('js') }}' }{% if not loop.last %},{% endif %}
@@ -113,76 +140,22 @@ document.querySelectorAll('.faq-global-langs a[data-faq-lang]').forEach(function
   });
 });
 
-// Акордеон
-document.getElementById('faq-body').addEventListener('click', function (e) {
-  if (e.target.closest('.btn-remove-faq')) {
-    e.target.closest('.hydro-row').remove();
-    return;
-  }
-  var head = e.target.closest('.hydro-row__toggle');
-  if (head) head.closest('.hydro-row').classList.toggle('hydro-row--collapsed');
-});
-
-// Прев'ю в шапці = укр питання
-document.getElementById('faq-body').addEventListener('input', function (e) {
-  if (!e.target.classList.contains('faq-question')) return;
-  var row = e.target.closest('.hydro-row');
-  var uk = row.querySelector('.faq-lang-2 .faq-question');
-  var prev = row.querySelector('.hydro-row__preview');
-  if (uk && prev) prev.textContent = uk.value;
-});
-
-document.getElementById('btn-add-faq').addEventListener('click', function () {
-  var list = document.getElementById('faq-body');
-  var row = document.createElement('div');
-  row.className = 'hydro-row';
-  var body = '';
-  faqLangs.forEach(function (l) {
-    var vis = String(l.id) === faqActiveLang ? '' : ' style="display:none;"';
-    body += '<div class="faq-lang faq-lang-' + l.id + '"' + vis + '>' +
-      '<input type="text" name="module_hydrophob_faq_items[' + faqRowIndex + '][question][' + l.id + ']" placeholder="{{ entry_question|escape('js') }}" class="form-control faq-question" style="margin-bottom:6px;" />' +
-      '<textarea name="module_hydrophob_faq_items[' + faqRowIndex + '][answer][' + l.id + ']" rows="3" placeholder="{{ entry_answer|escape('js') }}" class="form-control"></textarea>' +
-      '</div>';
-  });
-  row.innerHTML =
-    '<div class="hydro-row__head hydro-row__toggle"><i class="fa fa-chevron-down hydro-row__chevron"></i><strong>{{ entry_item|escape('js') }}</strong><span class="hydro-row__preview"></span><button type="button" class="btn btn-danger btn-sm btn-remove-faq"><i class="fa fa-minus-circle"></i></button></div>' +
-    '<div class="hydro-row__body">' + body + '</div>';
-  list.appendChild(row);
-  faqRowIndex++;
-});
-
-document.querySelectorAll('.btn-remove-faq').forEach(function(btn) {
-  btn.addEventListener('click', function() {
-    btn.closest('.hydro-row').remove();
-  });
-});
 </script>
 
 <style>
 .hydro-card { background: linear-gradient(180deg, #fff 0%, #f8fbff 100%); border: 1px solid #dfe6f1; border-radius: 10px; margin-bottom: 14px; padding: 14px; }
 .hydro-card__title { color: #36506b; font-size: 12px; font-weight: 700; letter-spacing: .04em; margin-bottom: 9px; text-transform: uppercase; }
-.hydro-tabs { border-bottom: 0; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.hydro-tabs > li { float: none; margin: 0; }
-.hydro-tabs > li > a { background: #f7fafc; border: 1px solid #d9e4ef; border-radius: 999px; color: #4b627b; padding: 6px 10px; }
-.hydro-tabs > li.active > a, .hydro-tabs > li.active > a:hover, .hydro-tabs > li.active > a:focus { background: #e9f4ff; border-color: #acd1f1; color: #1f5d95; }
-.hydro-tab-content .form-control { border-color: #d7e3ef; border-radius: 10px; box-shadow: none; }
-.hydro-repeater { background: #f7f9fc; border: 1px solid #dfe6f1; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
-.hydro-repeater__head { align-items: center; display: flex; justify-content: space-between; margin-bottom: 10px; }
-.hydro-repeater__head h4 { margin: 0; }
-.hydro-row { background: #fff; border: 1px solid #e4eaf3; border-radius: 8px; margin-bottom: 10px; padding: 12px; }
-.hydro-row__head { align-items: center; display: flex; justify-content: space-between; margin-bottom: 8px; }
 </style>
 
 
-<style>
-.hydro-repeater__head { align-items: center; display: flex; gap: 14px; }
-.hydro-repeater__head h4 { margin: 0; }
-.hydro-repeater__head #btn-add-faq { margin-left: auto; }
-.hydro-row__toggle { align-items: center; cursor: pointer; display: flex; gap: 10px; user-select: none; }
-.hydro-row__toggle .btn-remove-faq { margin-left: auto; }
-.hydro-row__chevron { color: #7f96ad; font-size: 12px; transition: transform .18s ease; }
-.hydro-row:not(.hydro-row--collapsed) .hydro-row__chevron { transform: rotate(90deg); }
-.hydro-row__preview { color: #8fa2b5; flex: 1; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hydro-row--collapsed .hydro-row__body { display: none; }
-</style>
+
+
+<script>
+// Мовні поля нових рядків використовують поточну мову форми.
+document.addEventListener('click', function (event) {
+  if (!event.target.closest('[data-repeater-add]')) return;
+  var active = document.querySelector('.faq-global-langs li.active a');
+  if (active) active.click();
+});
+</script>
 {{ footer }}
